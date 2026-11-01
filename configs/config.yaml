@@ -1,0 +1,16 @@
+paths:
+  raw_dir: data/raw
+  processed_dir: data/processed
+  figures_dir: reports/figures
+
+data:
+  classes: [A, B, C, D, E, F, G, H, I, J, K, L, M, N, O, P, Q, R, S, T, U, V, W, X, Y, Z]
+  image_extensions: [".jpg", ".jpeg", ".png", ".bmp"]
+  seed: 42
+
+mediapipe:
+  max_num_hands: 1
+  model_complexity: 1            # 0 = faster, 1 = more accurate
+  min_detection_confidence: 0.5
+  retry_with_padding: true       # retry failed images with a black border (helps hands cut off at the edge)
+  padding_fraction: 0.25         # border size as a fraction of the longer image side
