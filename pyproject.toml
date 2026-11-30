@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "asl"
+version = "0.0.1"
+description = "ASL isolated sign recognition from video (MediaPipe + YOLO + PyTorch/TensorFlow), CPU only"
+requires-python = ">=3.12,<3.13"
+# Dependencies are managed by the locked files in requirements/ (one per framework),
+# so `pip install -e . --no-deps` is used to make `import asl` work.
+dependencies = []
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

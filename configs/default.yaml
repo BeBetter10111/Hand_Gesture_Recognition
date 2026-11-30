@@ -1,0 +1,23 @@
+# Default project config. Scripts load it with `asl.config.load_config()`.
+# Relative paths are resolved against the repository root.
+
+seed: 42
+
+paths:
+  raw: data/raw              # downloaded datasets, untouched (ASL Citizen, Google ISLR)
+  interim: data/interim      # per-clip landmark parquet / npy, detector outputs
+  processed: data/processed  # final .npz features + split files used for training
+  models: models             # checkpoints and exported ONNX / TFLite files
+
+# MediaPipe Holistic settings. refine_face_landmarks MUST stay false: the ISLR layout
+# uses 468 face points (refinement would add 10 iris points -> 478).
+holistic:
+  static_image_mode: false
+  model_complexity: 1
+  refine_face_landmarks: false
+  min_detection_confidence: 0.5
+  min_tracking_confidence: 0.5
+
+vocabulary:
+  start: 50     # first milestone (configs/signs_50.txt, chosen in session 1)
+  target: 100   # later milestone, must be a superset of the first 50

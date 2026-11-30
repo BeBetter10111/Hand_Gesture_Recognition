@@ -1,0 +1,9 @@
+# PyTorch environment: YOLO hand detection, feature extraction, main GCN/Transformer model.
+# On Windows the torch wheels on PyPI are CPU-only builds, so no extra index URL is needed.
+-r common.in
+torch==2.7.1
+torchvision==0.22.1
+ultralytics==8.3.253
+# ultralytics depends on opencv-python; mediapipe depends on opencv-contrib-python.
+# Both install the same `cv2` package, so they MUST be the same version.
+opencv-python==4.11.0.86
