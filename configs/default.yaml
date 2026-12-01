@@ -21,3 +21,9 @@ holistic:
 vocabulary:
   start: 50     # first milestone (configs/signs_50.txt, chosen in session 1)
   target: 100   # later milestone, must be a superset of the first 50
+
+# Where each dataset lives, relative to paths.raw / paths.processed.
+datasets:
+  asl_citizen: asl_citizen   # data/raw/asl_citizen/{splits,videos}
+  islr: islr                 # data/raw/islr/{train.csv,train_landmark_files}
+  splits: splits             # data/processed/splits/*.csv (made by scripts/make_splits.py)

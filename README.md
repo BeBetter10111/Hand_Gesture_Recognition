@@ -57,3 +57,29 @@ face 468 · left_hand 21 · pose 33 · right_hand 21, NaN when a part is not det
 the same data as `<name>.npy` `[T, 543, 3]`, and an overlay video to check by eye.
 
 Note: frames are not mirrored, so hand labels match ISLR. Keep it that way in the live demo.
+
+## Session 1 · Data
+
+Run from the repo root in `.venv-torch` (any env works; nothing here needs torch or TF):
+
+```powershell
+python scripts\download_asl_citizen.py --splits-only           # 4 MB: split CSVs + license
+python scripts\select_signs.py                                  # -> configs\signs_50.txt, signs_100.txt, sign_mapping.csv
+python scripts\make_splits.py --signs configs\signs_50.txt      # -> data\processed\splits\aslc_50.csv
+python scripts\download_asl_citizen.py --signs configs\signs_50.txt   # all 1,529 clips, ~0.9 GB
+python scripts\pilot_mediapipe.py --table data\processed\splits\aslc_50.csv --per-sign 6
+```
+Then open `notebooks/01_data_analysis.ipynb`.
+
+- **ASL Citizen** is one 46 GB zip; `download_asl_citizen.py` reads it with HTTP range
+  requests and fetches only the files you ask for. Re-running resumes.
+  License: Microsoft Research License, **non-commercial research only, no redistribution**
+  of the data or anything derived from it (never commit videos or landmarks).
+- **Sign choice** (`configs/sign_selection.yaml`): only signs that exist unambiguously in both
+  ISLR and ASL Citizen (175 of 250). Ten look-alike signs are forced in (mom/dad,
+  nose/mouth/ear, blue/green/yellow, yes/no); the rest are a seeded random pick.
+  `signs_100.txt` starts with the same 50 signs in the same order, so labels never change.
+- **Splits are by signer**: ASL Citizen's official splits (no signer in two splits);
+  ISLR holds out 3 of its 21 signers for validation (`make_splits.py`, once ISLR is downloaded).
+- **Google ISLR**: `python scripts\download_islr.py` (needs a Kaggle token and accepting the
+  competition rules — see the script's header). `configs/islr_vocab.json` is its 250-sign map.

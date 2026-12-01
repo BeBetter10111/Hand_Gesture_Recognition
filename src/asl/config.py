@@ -41,3 +41,18 @@ def set_seed(seed: int = 42) -> None:
         tf.random.set_seed(seed)
     except ImportError:
         pass
+
+
+def repo_relative(path: str | Path) -> str:
+    """Path as stored in split tables: relative to the repo root, with '/' (portable across OSes)."""
+    p = Path(path).resolve()
+    try:
+        return p.relative_to(REPO_ROOT).as_posix()
+    except ValueError:  # outside the repo (e.g. data on another drive): keep it absolute
+        return p.as_posix()
+
+
+def from_repo(path: str | Path) -> Path:
+    """Inverse of `repo_relative`: absolute Path for a path read from a split table."""
+    p = Path(path)
+    return p if p.is_absolute() else REPO_ROOT / p

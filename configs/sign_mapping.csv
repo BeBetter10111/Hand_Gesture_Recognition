@@ -1,0 +1,251 @@
+islr_sign,islr_index,aslc_gloss,match,note,test,train,val,usable
+TV,0,TV,exact,,11,15,3,True
+after,1,AFTER,exact,,14,15,3,True
+airplane,2,AIRPLANE,exact,,13,12,5,True
+all,3,ALL,exact,,13,15,3,True
+alligator,4,,missing,,0,0,0,False
+animal,5,ANIMAL,exact,,13,14,4,True
+another,6,,missing,,0,0,0,False
+any,7,ANY,exact,,12,15,4,True
+apple,8,APPLE,exact,,11,17,4,True
+arm,9,,ambiguous,ARM1 ARM2 ARM3,0,0,0,False
+aunt,10,AUNT,exact,,12,15,4,True
+awake,11,AWAKE,exact,,14,13,4,True
+backyard,12,BACKYARD,exact,,12,14,4,True
+bad,13,BAD,exact,,13,13,4,True
+balloon,14,BALLOON,exact,,13,14,4,True
+bath,15,BATH,exact,,15,14,3,True
+because,16,BECAUSE,exact,,15,14,3,True
+bed,17,,ambiguous,BED1 BED2,0,0,0,False
+bedroom,18,BEDROOM,exact,,12,14,4,True
+bee,19,,ambiguous,BEE1 BEE2,0,0,0,False
+before,20,BEFORE,exact,,11,14,5,True
+beside,21,,missing,,0,0,0,False
+better,22,BETTER,exact,,14,14,3,True
+bird,23,BIRD,exact,,13,14,4,True
+black,24,BLACK,exact,,12,15,4,True
+blow,25,BLOW,exact,,12,15,4,True
+blue,26,BLUE,exact,,13,15,3,True
+boat,27,BOAT,exact,,11,16,3,True
+book,28,BOOK,exact,,12,15,4,True
+boy,29,BOY,exact,,12,14,6,True
+brother,30,BROTHER,exact,,13,16,3,True
+brown,31,BROWN,exact,,12,13,5,True
+bug,32,BUG,exact,,13,13,4,True
+bye,33,BYE,exact,,12,15,3,True
+callonphone,34,,missing,,0,0,0,False
+can,35,,ambiguous,CAN1 CAN2,0,0,0,False
+car,36,CAR,exact,,11,15,3,True
+carrot,37,,ambiguous,CARROT1 CARROT2 CARROT3,0,0,0,False
+cat,38,,ambiguous,CAT1 CAT2 CAT3,0,0,0,False
+cereal,39,CEREAL,exact,,11,15,4,True
+chair,40,CHAIR,exact,,12,14,4,True
+cheek,41,CHEEK,exact,,11,17,4,True
+child,42,CHILD,exact,,10,16,5,True
+chin,43,CHIN,exact,,11,14,5,True
+chocolate,44,CHOCOLATE,exact,,15,14,3,True
+clean,45,CLEAN,exact,,12,15,4,True
+close,46,CLOSE,exact,,11,17,4,True
+closet,47,,ambiguous,CLOSET1 CLOSET2,0,0,0,False
+cloud,48,,ambiguous,CLOUD1 CLOUD2 CLOUD3 CLOUD4,0,0,0,False
+clown,49,CLOWN,exact,,13,15,3,True
+cow,50,COW,exact,,12,13,5,True
+cowboy,51,COWBOY,exact,,11,15,4,True
+cry,52,,ambiguous,CRY1 CRY2 CRY3 CRY4,0,0,0,False
+cut,53,CUT,exact,,12,16,3,True
+cute,54,,ambiguous,CUTE1 CUTE2,0,0,0,False
+dad,55,FATHER,alias,,12,14,3,True
+dance,56,DANCE,exact,,14,15,3,True
+dirty,57,DIRTY,exact,,11,16,3,True
+dog,58,,ambiguous,DOG1 DOG2 DOG3 DOG4,0,0,0,False
+doll,59,DOLL,exact,,11,15,3,True
+donkey,60,DONKEY,exact,,12,14,4,True
+down,61,DOWN,exact,,11,15,3,True
+drawer,62,DRAWER,exact,,12,14,5,True
+drink,63,,ambiguous,DRINK1 DRINK2,0,0,0,False
+drop,64,DROP,exact,,12,15,3,True
+dry,65,DRY,exact,,12,15,3,True
+dryer,66,DRYER,exact,,13,14,4,True
+duck,67,,ambiguous,DUCK1 DUCK2,0,0,0,False
+ear,68,EAR,exact,,11,16,3,True
+elephant,69,ELEPHANT,exact,,12,14,4,True
+empty,70,,ambiguous,EMPTY1 EMPTY2,0,0,0,False
+every,71,,missing,,0,0,0,False
+eye,72,,missing,,0,0,0,False
+face,73,FACE,exact,,12,16,3,True
+fall,74,,ambiguous,FALL1 FALL2,0,0,0,False
+farm,75,FARM,exact,,14,15,3,True
+fast,76,FAST,exact,,12,16,3,True
+feet,77,,missing,,0,0,0,False
+find,78,FIND,exact,,13,14,4,True
+fine,79,,ambiguous,FINE1 FINE2,0,0,0,False
+finger,80,FINGER,exact,,12,14,4,True
+finish,81,FINISH,exact,,14,15,3,True
+fireman,82,,ambiguous,FIREMAN1 FIREMAN2,0,0,0,False
+first,83,FIRST,exact,,13,14,4,True
+fish,84,FISH,exact,,13,14,4,True
+flag,85,,ambiguous,FLAG1 FLAG2,0,0,0,False
+flower,86,FLOWER,exact,,13,15,3,True
+food,87,,missing,,0,0,0,False
+for,88,FOR,exact,,12,15,3,True
+frenchfries,89,FRENCHFRIES,exact,,13,14,4,True
+frog,90,FROG,exact,,12,15,4,True
+garbage,91,TRASH,alias,,12,14,4,True
+gift,92,GIFT,exact,,12,16,4,True
+giraffe,93,GIRAFFE,exact,,12,15,4,True
+girl,94,GIRL,exact,,11,16,3,True
+give,95,GIVE,exact,,11,15,4,True
+glasswindow,96,,missing,,0,0,0,False
+go,97,GO,exact,,13,15,3,True
+goose,98,,missing,,0,0,0,False
+grandma,99,,missing,,0,0,0,False
+grandpa,100,,missing,,0,0,0,False
+grass,101,GRASS,exact,,13,14,4,True
+green,102,GREEN,exact,,14,14,4,True
+gum,103,GUM,exact,,12,14,4,True
+hair,104,,ambiguous,HAIR1 HAIR2,0,0,0,False
+happy,105,HAPPY,exact,,12,15,4,True
+hat,106,,ambiguous,HAT1 HAT2,0,0,0,False
+hate,107,HATE,exact,,11,16,4,True
+have,108,HAVE,exact,,12,14,4,True
+haveto,109,,missing,,0,0,0,False
+head,110,HEAD,exact,,11,16,4,True
+hear,111,,ambiguous,HEAR1 HEAR2,0,0,0,False
+helicopter,112,,ambiguous,HELICOPTER1 HELICOPTER2 HELICOPTER3,0,0,0,False
+hello,113,HELLO,exact,,14,14,4,True
+hen,114,HEN,exact,,12,15,4,True
+hesheit,115,,missing,,0,0,0,False
+hide,116,HIDE,exact,,12,15,4,True
+high,117,HIGH,exact,,13,12,4,True
+home,118,HOME,exact,,13,14,4,True
+horse,119,HORSE,exact,,11,14,4,True
+hot,120,HOT,exact,,11,16,4,True
+hungry,121,HUNGRY,exact,,12,15,4,True
+icecream,122,ICECREAM,exact,,14,14,3,True
+if,123,IF,exact,,11,15,4,True
+into,124,,missing,,0,0,0,False
+jacket,125,,ambiguous,JACKET1 JACKET2 JACKET3 JACKET4,0,0,0,False
+jeans,126,,missing,,0,0,0,False
+jump,127,JUMP,exact,,12,16,3,True
+kiss,128,,ambiguous,KISS1 KISS2 KISS3,0,0,0,False
+kitty,129,,missing,,0,0,0,False
+lamp,130,,ambiguous,LAMP1 LAMP2,0,0,0,False
+later,131,LATER,exact,,12,16,4,True
+like,132,LIKE,exact,,12,15,3,True
+lion,133,LION,exact,,13,14,4,True
+lips,134,LIPS,exact,,12,14,4,True
+listen,135,LISTEN,exact,,12,12,6,True
+look,136,,missing,,0,0,0,False
+loud,137,LOUD,exact,,13,13,5,True
+mad,138,MAD,exact,,12,14,4,True
+make,139,MAKE,exact,,13,14,4,True
+man,140,MAN,exact,,12,15,4,True
+many,141,MANY,exact,,12,13,6,True
+milk,142,,ambiguous,MILK1 MILK2,0,0,0,False
+minemy,143,,missing,,0,0,0,False
+mitten,144,,missing,,0,0,0,False
+mom,145,MOTHER,alias,,15,14,3,True
+moon,146,MOON,exact,,11,14,4,True
+morning,147,MORNING,exact,,14,14,4,True
+mouse,148,MOUSE,exact,,13,14,4,True
+mouth,149,MOUTH,exact,,11,17,3,True
+nap,150,,missing,,0,0,0,False
+napkin,151,NAPKIN,exact,,12,15,4,True
+night,152,,ambiguous,NIGHT1 NIGHT2,0,0,0,False
+no,153,NO,exact,,11,16,3,True
+noisy,154,,missing,,0,0,0,False
+nose,155,NOSE,exact,,12,16,3,True
+not,156,NOT,exact,,12,14,4,True
+now,157,NOW,exact,,12,15,3,True
+nuts,158,,missing,,0,0,0,False
+old,159,OLD,exact,,13,13,4,True
+on,160,ON,exact,,11,16,3,True
+open,161,OPEN,exact,,12,15,4,True
+orange,162,ORANGE,exact,,13,14,4,True
+outside,163,OUTSIDE,exact,,12,15,3,True
+owie,164,,missing,,0,0,0,False
+owl,165,OWL,exact,,12,12,5,True
+pajamas,166,,missing,,0,0,0,False
+pen,167,PEN,exact,,12,15,4,True
+pencil,168,PENCIL,exact,,12,14,5,True
+penny,169,PENNY,exact,,11,17,3,True
+person,170,PERSON,exact,,14,15,3,True
+pig,171,PIG,exact,,12,15,3,True
+pizza,172,,ambiguous,PIZZA1 PIZZA2,0,0,0,False
+please,173,PLEASE,exact,,13,14,4,True
+police,174,,missing,,0,0,0,False
+pool,175,,missing,,0,0,0,False
+potty,176,,missing,,0,0,0,False
+pretend,177,PRETEND,exact,,12,16,3,True
+pretty,178,PRETTY,exact,,12,14,4,True
+puppy,179,,missing,,0,0,0,False
+puzzle,180,,missing,,0,0,0,False
+quiet,181,QUIET,exact,,12,15,4,True
+radio,182,RADIO,exact,,13,14,4,True
+rain,183,RAIN,exact,,15,14,3,True
+read,184,READ,exact,,13,14,4,True
+red,185,RED,exact,,14,14,4,True
+refrigerator,186,REFRIGERATOR,exact,,12,14,4,True
+ride,187,,ambiguous,RIDE1 RIDE2,0,0,0,False
+room,188,ROOM,exact,,11,15,4,True
+sad,189,SAD,exact,,12,14,4,True
+same,190,,ambiguous,SAME1 SAME2,0,0,0,False
+say,191,,missing,,0,0,0,False
+scissors,192,SCISSORS,exact,,13,14,4,True
+see,193,SEE,exact,,13,15,3,True
+shhh,194,,missing,,0,0,0,False
+shirt,195,,ambiguous,SHIRT1 SHIRT2,0,0,0,False
+shoe,196,SHOES,alias,,12,15,3,True
+shower,197,SHOWER,exact,,13,13,4,True
+sick,198,SICK,exact,,13,14,4,True
+sleep,199,SLEEP,exact,,12,13,5,True
+sleepy,200,,missing,,0,0,0,False
+smile,201,,ambiguous,SMILE1 SMILE2,0,0,0,False
+snack,202,,missing,,0,0,0,False
+snow,203,,ambiguous,SNOW1 SNOW2,0,0,0,False
+stairs,204,STAIRS,exact,,14,14,3,True
+stay,205,STAY,exact,,12,14,4,True
+sticky,206,STICKY,exact,,12,16,4,True
+store,207,,missing,,0,0,0,False
+story,208,,ambiguous,STORY1 STORY2 STORY3,0,0,0,False
+stuck,209,STUCK,exact,,11,15,4,True
+sun,210,SUN,exact,,13,12,4,True
+table,211,TABLE,exact,,11,15,4,True
+talk,212,,ambiguous,TALK1 TALK2,0,0,0,False
+taste,213,TASTE,exact,,12,13,4,True
+thankyou,214,THANKYOU,exact,,12,16,3,True
+that,215,THAT,exact,,14,14,4,True
+there,216,THERE,exact,,12,14,4,True
+think,217,THINK,exact,,12,16,3,True
+thirsty,218,THIRSTY,exact,,12,14,3,True
+tiger,219,TIGER,exact,,12,14,5,True
+time,220,TIME,exact,,12,15,4,True
+tomorrow,221,TOMORROW,exact,,10,16,4,True
+tongue,222,TONGUE,exact,,11,16,4,True
+tooth,223,,missing,,0,0,0,False
+toothbrush,224,TOOTHBRUSH,exact,,11,16,3,True
+touch,225,TOUCH,exact,,11,16,3,True
+toy,226,,ambiguous,TOY1 TOY2 TOY3,0,0,0,False
+tree,227,TREE,exact,,13,12,4,True
+uncle,228,UNCLE,exact,,11,17,3,True
+underwear,229,,ambiguous,UNDERWEAR1 UNDERWEAR2,0,0,0,False
+up,230,UP,exact,,11,14,5,True
+vacuum,231,VACUUM,exact,,12,16,3,True
+wait,232,WAIT,exact,,13,13,4,True
+wake,233,,missing,,0,0,0,False
+water,234,WATER,exact,,12,14,4,True
+wet,235,WET,exact,,13,13,4,True
+weus,236,,missing,,0,0,0,False
+where,237,WHERE,exact,,13,14,4,True
+white,238,WHITE,exact,,11,14,5,True
+who,239,WHO,exact,,14,14,4,True
+why,240,WHY,exact,,14,14,4,True
+will,241,WILL,exact,,12,15,3,True
+wolf,242,WOLF,exact,,13,14,4,True
+yellow,243,YELLOW,exact,,12,16,3,True
+yes,244,YES,exact,,10,15,5,True
+yesterday,245,YESTERDAY,exact,,11,16,3,True
+yourself,246,YOURSELF,exact,,11,16,4,True
+yucky,247,YUCKY,exact,,12,16,3,True
+zebra,248,ZEBRA,exact,,10,17,4,True
+zipper,249,ZIPPER,exact,,11,16,3,True
