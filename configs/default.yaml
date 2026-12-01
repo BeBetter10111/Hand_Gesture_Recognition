@@ -18,6 +18,15 @@ holistic:
   min_detection_confidence: 0.5
   min_tracking_confidence: 0.5
 
+hand_detection:
+  weights: models/hand_yolov8n.pt  # Bingsu/adetailer, hand-only YOLOv8n
+  image_size: 416
+  confidence: 0.25
+  iou: 0.5
+  batch_size: 8
+  cpu_threads: 4
+  max_gap: 6  # frames for associating a reappearing box with its last track
+
 vocabulary:
   start: 50     # first milestone (configs/signs_50.txt, chosen in session 1)
   target: 100   # later milestone, must be a superset of the first 50

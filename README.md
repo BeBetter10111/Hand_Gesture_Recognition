@@ -83,3 +83,50 @@ Then open `notebooks/01_data_analysis.ipynb`.
   ISLR holds out 3 of its 21 signers for validation (`make_splits.py`, once ISLR is downloaded).
 - **Google ISLR**: `python scripts\download_islr.py` (needs a Kaggle token and accepting the
   competition rules — see the script's header). `configs/islr_vocab.json` is its 250-sign map.
+
+## Session 2 · Hand detection and tracking
+
+Session 2 uses pretrained YOLOv8n weights trained to detect hands. [Bingsu/adetailer checkpoint](https://huggingface.co/Bingsu/adetailer/blob/53cc19d/hand_yolov8n.pt)
+
+Download the checkpoint from the repo root after setting up the PyTorch environment.
+
+```powershell
+New-Item -ItemType Directory -Force models | Out-Null
+curl.exe --fail --location --output models\hand_yolov8n.pt https://huggingface.co/Bingsu/adetailer/resolve/53cc19d/hand_yolov8n.pt
+(Get-FileHash models\hand_yolov8n.pt -Algorithm SHA256).Hash
+```
+
+Expected SHA-256 `3991202eb69e9ddcb3b9ba80cdeb41e734ffaf844403d6c9f47d515cd88c6f29`.
+
+```powershell
+.\.venv-torch\Scripts\python.exe scripts\evaluate_hand_detection.py --per-sign 2 --stride 8
+```
+
+The sample uses every eighth frame from up to two available clips per sign from distinct
+signers. Omit `--stride 8` for frame-by-frame tracking and `--per-sign 2` to use all downloaded
+clips in the split table. `--split test` limits the run to the official test split. Use `--out`
+to keep separate reports for different selections. `--handedness` accepts optional signer
+metadata with `signer,dominant_side` columns and `left` or `right` values. Otherwise, the
+evaluator takes each signer's majority vote across clips with clearly greater MediaPipe hand
+motion on one side. Ties and signers without a vote have unknown dominance.
+
+The evaluator saves results under `data/interim/hand_detection/aslc_50/`.
+
+- `per_sign.csv` reports frame-weighted rates for any YOLO box, two or more YOLO boxes, and
+  both anatomical hand tracks. It also gives MediaPipe agreement for individual hands and
+  for frames where MediaPipe saw both hands. These are coverage and agreement measures.
+  ASL Citizen's clip labels do not provide ground-truth hand boxes for precision or recall.
+- `per_clip.csv` links videos to their track files and records dominance, missing videos and
+  failures. The two role rates use frames from clips with a known or estimated dominant side.
+- Each track `.npz` contains original `frame_indices`, pixel `boxes_xyxy` `[T, 2, 4]`, `confidence` and
+  `detected` `[T, 2]`, in MediaPipe's `[left, right]` order for the source video orientation. A missing YOLO box
+  has a false mask and NaN coordinates. MediaPipe and short motion tracks associate real YOLO
+  boxes with each side. Rerunning reuses completed tracks for the same video and settings.
+
+For ONNX Runtime CPU inference, install `onnx==1.17.0` and `onnxruntime==1.22.0` in the
+PyTorch environment, then export and evaluate the same checkpoint.
+
+```powershell
+.\.venv-torch\Scripts\yolo.exe export model=models/hand_yolov8n.pt format=onnx imgsz=416 dynamic=True simplify=False device=cpu opset=17
+.\.venv-torch\Scripts\python.exe scripts\evaluate_hand_detection.py --weights models\hand_yolov8n.onnx --per-sign 2 --stride 8
+```
