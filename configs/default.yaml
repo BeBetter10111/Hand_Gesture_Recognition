@@ -27,6 +27,16 @@ hand_detection:
   cpu_threads: 4
   max_gap: 6  # frames for associating a reappearing box with its last track
 
+features:
+  detector: models/hand_yolov8n.onnx
+  encoder_weights: models/mobilenet_v3_small-047dcff4.pth
+  encoder: models/mobilenet_v3_small-047dcff4.onnx
+  crop_size: 96
+  crop_padding: 0.20
+  encoder_batch: 64
+  workers: 4
+  threads_per_worker: 1
+
 vocabulary:
   start: 50     # first milestone (configs/signs_50.txt, chosen in session 1)
   target: 100   # later milestone, must be a superset of the first 50

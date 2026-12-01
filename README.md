@@ -130,3 +130,51 @@ PyTorch environment, then export and evaluate the same checkpoint.
 .\.venv-torch\Scripts\yolo.exe export model=models/hand_yolov8n.pt format=onnx imgsz=416 dynamic=True simplify=False device=cpu opset=17
 .\.venv-torch\Scripts\python.exe scripts\evaluate_hand_detection.py --weights models\hand_yolov8n.onnx --per-sign 2 --stride 8
 ```
+
+## Session 3 · Saved features
+
+Extract all 1,529 ASL Citizen clips in the 50-sign split on CPU. Use the dynamic YOLO ONNX
+export from Session 2 and its ONNX dependencies. Session 3 uses the ImageNet weights for
+MobileNetV3-Small. [TorchVision model and weights](https://docs.pytorch.org/vision/0.22/models/generated/torchvision.models.mobilenet_v3_small.html)
+
+```powershell
+$py = '.\.venv-torch\Scripts\python.exe'
+& $py scripts\download_asl_citizen.py --signs configs\signs_50.txt
+curl.exe --fail --location --output models\mobilenet_v3_small-047dcff4.pth https://download.pytorch.org/models/mobilenet_v3_small-047dcff4.pth
+(Get-FileHash models\mobilenet_v3_small-047dcff4.pth -Algorithm SHA256).Hash
+& $py scripts\extract_features.py --export-encoder
+& $py scripts\extract_features.py
+```
+
+For a faster corpus pass, `--stride 4 --detector-stride 3` saves every fourth source frame
+and runs YOLO every third saved frame. MediaPipe supplies crop boxes between YOLO checks.
+The archive stores `frame_indices` from the source video and `fps` at the saved cadence.
+
+Expected checkpoint SHA-256 `047dcff4addef86ea5bc2eff13c9614dc11f47ab1160d0a71a25e7db994f4e1f`.
+The extractor writes `data/processed/features/aslc_50.csv` with a row for each clip, including
+its split, label, archive path, frame count, and extraction status. Each completed archive is
+published atomically. Rerunning the same command reuses matching archives and retries missing
+or failed clips. `--workers` controls CPU concurrency and `--limit` creates a smoke-test manifest.
+
+Each archive stores `landmarks` `[T, 543, 3]` in ISLR order and `hand_features` `[T, 2, 576]`
+in `[left, right]` order. The encoder pools the frozen MobileNetV3-Small backbone over padded
+96×96 hand crops. `landmark_mask`, `hand_mask`, and `frame_mask` mark observed landmarks,
+available crops, and frames with any usable data. A crop comes from a tracked YOLO box when
+available, then from the corresponding MediaPipe hand landmarks. `crop_source` records the choice.
+
+```python
+from asl.feature_loading import FeatureDataset
+
+train = FeatureDataset("data/processed/features/aslc_50.csv", "train", seed=42)
+train.set_epoch(0)
+sample = train[0]
+```
+
+The loader resamples training clips at speeds from 0.8× to 1.25× and chooses an original,
+−10°, +10°, or mirrored view. It uses matching precomputed crop embeddings for each view and
+keeps masks in sync. Mirroring swaps the corresponding face, pose, and hand indices. Validation
+and test load the original view. [MediaPipe canonical face mesh](https://github.com/google-ai-edge/mediapipe/blob/v0.10.21/mediapipe/modules/face_geometry/data/canonical_face_model.obj)
+
+For Google ISLR, run `scripts/extract_features.py --table data/processed/splits/islr_all.csv`
+after the Kaggle download and split creation. ISLR supplies landmarks only, so those archives
+have zero-filled crop embeddings and false hand-crop masks. The same loader handles both sources.

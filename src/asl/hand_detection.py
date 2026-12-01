@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from importlib import import_module
 from itertools import product
 from pathlib import Path
+from typing import Iterator, Protocol
 
 import cv2
 import numpy as np
@@ -16,6 +17,16 @@ from asl.extract import new_holistic
 from asl.landmarks import PART_SLICES, holistic_to_array
 
 SIDES = ("left", "right")
+
+
+class HandBoxDetector(Protocol):
+    def detect(self, frames: list[np.ndarray]) -> list[np.ndarray]: ...
+
+
+def hand_class_ids(names: dict[int, str]) -> list[int]:
+    return [index for index, name in names.items()
+            if name.strip().lower().replace("-", "_").replace(" ", "_")
+            in {"hand", "hands", "left_hand", "right_hand"}]
 
 
 class YoloHands:
@@ -28,11 +39,7 @@ class YoloHands:
 
         torch.set_num_threads(cpu_threads)
         self.model = YOLO(str(weights), task="detect")
-        self.classes = [
-            index for index, name in self.model.names.items()
-            if name.strip().lower().replace("-", "_").replace(" ", "_")
-            in {"hand", "hands", "left_hand", "right_hand"}
-        ]
+        self.classes = hand_class_ids(self.model.names)
         if self.model.task != "detect" or not self.classes:
             raise ValueError(f"{weights} must be a YOLO object detector with a hand class")
         self.options = dict(device="cpu", imgsz=image_size, conf=confidence, iou=iou, max_det=8,
@@ -131,16 +138,33 @@ def _label_references(result, landmarks: np.ndarray, width: int, height: int) ->
     return hands, wrists
 
 
-def detect_video(path: Path, detector: YoloHands, holistic_cfg: dict, *, batch_size: int,
-                 max_gap: int, stride: int = 1) -> dict:
-    """Analyze every stride-th decoded frame, storing its original frame index."""
-    cap = cv2.VideoCapture(str(path))
+@dataclass
+class TrackedFrame:
+    index: int
+    bgr: np.ndarray
+    landmarks: np.ndarray
+    boxes: np.ndarray
+    yolo_count: int
+    reference: np.ndarray
+    matched: np.ndarray
+    fps: float
+
+
+def iter_tracked_frames(path: Path, detector: HandBoxDetector, holistic_cfg: dict, *, batch_size: int,
+                        max_gap: int, stride: int = 1, detector_stride: int = 1,
+                        single_thread_decode: bool = False) -> Iterator[TrackedFrame]:
+    """Yield pixels, 543 landmarks and tracked boxes from the same decoded frame."""
+    if single_thread_decode:
+        cap = cv2.VideoCapture(str(path), cv2.CAP_FFMPEG, [cv2.CAP_PROP_N_THREADS, 1])
+    else:
+        cap = cv2.VideoCapture(str(path))
     try:
         if not cap.isOpened():
             raise OSError(f"cannot open video {path}")
         fps = cap.get(cv2.CAP_PROP_FPS)
-        frames, indices, landmarks, tracks, counts, references, matches = [], [], [], [], [], [], []
-        frame_index = 0
+        frames, indices = [], []
+        frame_index, processed = 0, 0
+        tracker = None
         with new_holistic(holistic_cfg) as holistic:
             while True:
                 ok, frame = cap.read()
@@ -152,27 +176,49 @@ def detect_video(path: Path, detector: YoloHands, holistic_cfg: dict, *, batch_s
                     if len(frames) < batch_size:
                         continue
                 if frames:
-                    if not landmarks:
+                    if tracker is None:
                         height, width = frames[0].shape[:2]
                         tracker = HandTracker(max_gap // stride, width, height)
-                    for bgr, boxes in zip(frames, detector.detect(frames), strict=True):
+                    first_detection = (-processed) % detector_stride
+                    keyframes = frames[first_detection::detector_stride]
+                    predictions = detector.detect(keyframes) if keyframes else []
+                    if len(predictions) != len(keyframes):
+                        raise ValueError("detector returned the wrong number of frame results")
+                    found = iter(predictions)
+                    for index, bgr in zip(indices, frames, strict=True):
+                        boxes = next(found) if processed % detector_stride == 0 else np.empty((0, 5), dtype=np.float32)
                         rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
                         rgb.flags.writeable = False
                         result = holistic.process(rgb)
                         points = holistic_to_array(result)
                         hands, wrists = _label_references(result, points, width, height)
-                        tracked, anchored = tracker.update(len(landmarks), boxes, hands, wrists)
-                        landmarks.append(points)
-                        tracks.append(tracked)
-                        counts.append(len(boxes))
-                        references.append(np.isfinite(hands).all(axis=1))
-                        matches.append(anchored)
+                        tracked, anchored = tracker.update(processed, boxes, hands, wrists)
+                        processed += 1
+                        yield TrackedFrame(index, bgr, points, tracked, len(boxes),
+                                           np.isfinite(hands).all(axis=1), anchored, fps)
                     frames.clear()
+                    indices.clear()
                 if not ok:
                     break
     finally:
         cap.release()
 
+
+def detect_video(path: Path, detector: HandBoxDetector, holistic_cfg: dict, *, batch_size: int,
+                 max_gap: int, stride: int = 1) -> dict:
+    """Analyze every stride-th decoded frame, storing its original frame index."""
+    indices, landmarks, tracks, counts, references, matches = [], [], [], [], [], []
+    for frame in iter_tracked_frames(path, detector, holistic_cfg, batch_size=batch_size,
+                                     max_gap=max_gap, stride=stride):
+        if not tracks:
+            height, width = frame.bgr.shape[:2]
+            fps = frame.fps
+        indices.append(frame.index)
+        landmarks.append(frame.landmarks)
+        tracks.append(frame.boxes)
+        counts.append(frame.yolo_count)
+        references.append(frame.reference)
+        matches.append(frame.matched)
     if not tracks:
         raise OSError(f"no frames decoded from {path}")
     tracked = np.stack(tracks)
