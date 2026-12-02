@@ -37,6 +37,18 @@ features:
   workers: 4
   threads_per_worker: 1
 
+keras_baseline:
+  reference_frames: 24
+  max_frames: 32
+  batch_size: 32
+  pretrain_batch_size: 64
+  epochs: 45
+  pretrain_epochs: 12
+  patience: 10
+  learning_rate: 0.001
+  fine_tune_learning_rate: 0.0002
+  cpu_threads: 4
+
 vocabulary:
   start: 50     # first milestone (configs/signs_50.txt, chosen in session 1)
   target: 100   # later milestone, must be a superset of the first 50

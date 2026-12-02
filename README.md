@@ -178,3 +178,70 @@ and test load the original view. [MediaPipe canonical face mesh](https://github.
 For Google ISLR, run `scripts/extract_features.py --table data/processed/splits/islr_all.csv`
 after the Kaggle download and split creation. ISLR supplies landmarks only, so those archives
 have zero-filled crop embeddings and false hand-crop masks. The same loader handles both sources.
+
+## Session 4 · Keras baseline
+
+Use the TensorFlow CPU environment and the Session 3 50-sign manifest.
+
+```powershell
+$tf = '.\.venv-tf\Scripts\python.exe'
+& $tf scripts\train_keras_baseline.py --experiment scratch
+```
+
+The baseline uses two temporal convolutions and a bidirectional GRU. It uses 81 landmarks
+from the face, upper body, and both hands. Each point has three coordinates and an observation
+flag. The loader samples the full sign at 24 reference frames, normalizes by shoulder width
+when shoulders are visible, and pads to 32 frames. Speed changes, rotation, and mirroring
+apply to the training split. Validation and test use the original orientation and the
+24-frame reference length.
+The GRU receives a mask for missing and padded frames. [Keras GRU mask](https://keras.io/api/layers/recurrent_layers/gru/)
+
+The run selects the checkpoint with the lowest validation loss, then records accuracy and
+macro-F1 on the signer-disjoint validation and test splits. Under `models/keras_baseline/`,
+`comparison.csv` records the ASL Citizen results, and each run has `best.keras`, `history.csv`,
+and `metrics.json` with the vocabulary and settings.
+
+Run the transfer experiment with your extracted Google ISLR dataset.
+
+```powershell
+& $tf scripts\train_keras_baseline.py --experiment transfer --islr-root C:\path\to\asl-signs
+```
+
+The directory needs `train.csv` and `train_landmark_files/`. You can also pass the full
+250-sign `islr_all.csv` split or feature manifest with `--islr-table`. With neither flag,
+the runner checks the default project paths. It pretrains on 250 ISLR signs, initializes
+the ASL Citizen classifier from the corresponding ISLR classes, and fine-tunes the entire
+model using the original ASL Citizen splits. Kaggle requires an account and acceptance of
+the competition rules to download the 56.43 GB corpus. You can extract it on a separate
+drive and point `--islr-root` there. [Google ISLR data](https://www.kaggle.com/c/asl-signs/data)
+
+If Windows Application Control blocks a TensorFlow DLL, Python 3.12 with the pinned TensorFlow
+and Keras versions can run on CPU in Docker Desktop's Linux engine. The runner mounts the
+input data read-only and writes results to the same `models/keras_baseline/` directory.
+
+```powershell
+.\scripts\train_keras_baseline_docker.ps1
+.\scripts\train_keras_baseline_docker.ps1 -Experiment transfer -IslrRoot 'E:\datasets\asl-signs'
+```
+
+### Pretrain on Kaggle and fine-tune locally
+
+Attach Google ISLR as a competition input to a CPU Kaggle Notebook. Make the project's
+`scripts/`, `src/`, and `configs/` available to the notebook. Use Python 3.12, TensorFlow CPU
+2.18.1, and Keras 3.8.0 to match the local trainer. Run from the project directory and set
+`ISLR_ROOT` to the attached directory containing `train.csv` and `train_landmark_files/`.
+[Kaggle notebook metadata](https://github.com/Kaggle/kaggle-cli/blob/main/docs/kernels_metadata.md)
+
+```bash
+python scripts/train_keras_baseline.py --experiment pretrain \
+  --islr-root "$ISLR_ROOT" --out /kaggle/working/keras_baseline
+```
+
+Save the notebook run and download `islr_pretrain/best.keras` and `islr_pretrain/metrics.json`
+from its output. Keep the files in the same folder. The transfer command checks the checkpoint
+checksum, the vocabulary order, and the landmark settings before training on the local
+ASL Citizen split. [Download Kaggle notebook output](https://github.com/Kaggle/kaggle-cli/blob/main/docs/kernels.md#kaggle-kernels-output)
+
+```powershell
+.\scripts\train_keras_baseline_docker.ps1 -Experiment transfer -IslrCheckpoint '.\models\keras_baseline\islr_pretrain\best.keras'
+```

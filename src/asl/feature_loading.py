@@ -37,6 +37,25 @@ def _mirror_map() -> np.ndarray:
 MIRROR_LANDMARKS = _mirror_map()
 
 
+def transform_landmarks(points: np.ndarray, image_size: np.ndarray, spatial_variant: int,
+                        mirror_indices: np.ndarray = MIRROR_LANDMARKS) -> np.ndarray:
+    """Rotate in pixel space or reflect and reindex the given landmark layout."""
+    angle, mirror = SPATIAL_VARIANTS[spatial_variant]
+    if angle:
+        points = points.copy()
+        width, height = image_size if (image_size > 0).all() else (1, 1)
+        radians = np.deg2rad(angle)
+        cosine, sine = np.cos(radians), np.sin(radians)
+        x = (points[..., 0] - 0.5) * width
+        y = (points[..., 1] - 0.5) * height
+        points[..., 0] = 0.5 + (cosine * x + sine * y) / width
+        points[..., 1] = 0.5 + (-sine * x + cosine * y) / height
+    if mirror:
+        points = points[:, mirror_indices]
+        points[..., 0] = 1 - points[..., 0]
+    return points
+
+
 def load_clip_features(path: str | Path, *, speed: float = 1.0, spatial_variant: int = 0) -> dict:
     """Read one archive and apply the requested spatial variant and temporal resampling."""
     if not np.isfinite(speed) or not 0.5 <= speed <= 2:
@@ -60,18 +79,8 @@ def load_clip_features(path: str | Path, *, speed: float = 1.0, spatial_variant:
             embeddings_key = EMBEDDING_KEYS[0]
         embeddings = stored[embeddings_key]
 
-    angle, mirror = SPATIAL_VARIANTS[spatial_variant]
-    if angle:
-        width, height = image_size if (image_size > 0).all() else (1, 1)
-        radians = np.deg2rad(angle)
-        cosine, sine = np.cos(radians), np.sin(radians)
-        x = (points[..., 0] - 0.5) * width
-        y = (points[..., 1] - 0.5) * height
-        points[..., 0] = 0.5 + (cosine * x + sine * y) / width
-        points[..., 1] = 0.5 + (-sine * x + cosine * y) / height
-    if mirror:
-        points = points[:, MIRROR_LANDMARKS]
-        points[..., 0] = 1 - points[..., 0]
+    points = transform_landmarks(points, image_size, spatial_variant)
+    if SPATIAL_VARIANTS[spatial_variant][1]:
         landmark_mask = landmark_mask[:, MIRROR_LANDMARKS]
         hand_mask = hand_mask[:, ::-1]
         crop_source = crop_source[:, ::-1]
