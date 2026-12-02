@@ -2,23 +2,16 @@ from __future__ import annotations
 
 import argparse
 import csv
-import hashlib
 import json
 import os
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from asl.baseline_data import LANDMARK_IDS, N_CHANNELS, load_cohort, read_split_table  # noqa: E402
+from asl.baseline_data import LANDMARK_IDS, N_CHANNELS, load_cohort, load_islr_cohort, read_split_table, source_details  # noqa: E402
 from asl.config import REPO_ROOT, load_config, repo_relative  # noqa: E402
 from asl.datasets import islr  # noqa: E402
 from asl.vocab import read_sign_list  # noqa: E402
-
-
-def source_details(path: Path) -> dict:
-    with path.open("rb") as handle:
-        checksum = hashlib.file_digest(handle, "sha256").hexdigest()
-    return {"table": repo_relative(path), "sha256": checksum}
 
 
 def read_pretrain_report(checkpoint: Path, names: list[str], options: dict) -> dict:
@@ -37,29 +30,6 @@ def read_pretrain_report(checkpoint: Path, names: list[str], options: dict) -> d
     if type(report.get("best_epoch")) is not int or report["best_epoch"] < 1:
         raise ValueError("ISLR checkpoint metadata needs a valid best_epoch")
     return report
-
-
-def islr_cohort(args, cfg: dict, names: list[str]) -> tuple[dict, dict]:
-    processed = cfg["paths"]["processed"]
-    table_paths = (processed / "features" / "islr_all.csv", processed / cfg["datasets"]["splits"] / "islr_all.csv")
-    table = args.islr_table
-    if not table and not args.islr_root:
-        table = next((path for path in table_paths if path.is_file()), None)
-    if table:
-        rows = read_split_table(table)
-        details = source_details(table)
-    else:
-        root = args.islr_root or cfg["paths"]["raw"] / cfg["datasets"]["islr"]
-        if not (root / "train.csv").is_file() or not (root / "train_landmark_files").is_dir():
-            raise ValueError("Google ISLR is missing. Supply --islr-root with the extracted Kaggle dataset "
-                             "or --islr-table with its full 250-sign split table.")
-        frame = islr.load_train_csv(root)
-        labels = {name: i for i, name in enumerate(names)}
-        frame = frame.assign(dataset="islr", split=islr.signer_split(frame, seed=cfg["seed"]),
-                             label=frame["sign"].map(labels))
-        rows = frame[["dataset", "signer", "sign", "label", "split", "path"]].to_dict("records")
-        details = source_details(root / "train.csv") | {"split_seed": cfg["seed"], "val_signers": 3}
-    return load_cohort(rows, names, dataset="islr", splits=("train", "val")), details
 
 
 def write_comparison(out: Path, data_source: dict) -> None:
@@ -110,7 +80,7 @@ def main() -> int:
             if args.islr_checkpoint:
                 pretrain_report = read_pretrain_report(args.islr_checkpoint, islr_names, options)
             else:
-                pretrain, pretrain_source = islr_cohort(args, cfg, islr_names)
+                pretrain, pretrain_source = load_islr_cohort(cfg, islr_names, root=args.islr_root, table=args.islr_table)
     except (OSError, KeyError, ValueError) as exc:
         parser.error(str(exc))
 

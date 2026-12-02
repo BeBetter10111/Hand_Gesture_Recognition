@@ -245,3 +245,30 @@ ASL Citizen split. [Download Kaggle notebook output](https://github.com/Kaggle/k
 ```powershell
 .\scripts\train_keras_baseline_docker.ps1 -Experiment transfer -IslrCheckpoint '.\models\keras_baseline\islr_pretrain\best.keras'
 ```
+
+## Session 5 · PyTorch graph transformer
+
+The model uses the Session 4 landmark normalization, two spatial graph blocks over the face,
+pose, and hand joints, and a temporal Transformer with a frame mask. The ASL Citizen model
+combines the landmark stream with the frozen MobileNetV3 crop embeddings from Session 3. The
+loader keeps speed, rotation, mirroring, and the missing-crop masks aligned across modalities.
+
+```powershell
+$py = '.\.venv-torch\Scripts\python.exe'
+& $py scripts\train_graph_transformer.py --mode scratch
+& $py scripts\train_graph_transformer.py --mode transfer --pretrained 'C:\path\to\islr_pretrain\best.pt'
+```
+
+For ISLR pretraining, attach `asl-signs` to a CPU Kaggle Notebook and run the trainer with
+Python 3.12 and CPU PyTorch 2.7.1. Pretraining fits the landmark graph and temporal layers
+with a 250-sign classifier. The transfer command checks the
+checksum and vocabulary, then copies the classifier rows matching the ASL Citizen signs.
+
+```bash
+python scripts/train_graph_transformer.py --mode pretrain \
+  --islr-root "$ISLR_ROOT" --out /kaggle/working/graph_transformer
+```
+
+Keep the pretraining `best.pt` and `metrics.json` in the same folder. The trainer picks
+the checkpoint with the lowest validation loss and records accuracy and macro-F1 in
+`models/graph_transformer/comparison.csv` alongside the matching Session 4 runs.

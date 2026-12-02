@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 import csv
+import hashlib
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable
 
 import numpy as np
 
-from asl.config import from_repo
+from asl.config import from_repo, repo_relative
+from asl.datasets import islr
 from asl.feature_loading import MIRROR_LANDMARKS, transform_landmarks
 from asl.feature_store import SCHEMA_VERSION, SPATIAL_VARIANTS
 from asl.landmarks import N_LANDMARKS, PART_SLICES, load_islr_parquet
@@ -33,6 +35,12 @@ class Clip:
     path: Path
     label: int
     signer: str
+
+
+def source_details(path: Path) -> dict:
+    with path.open("rb") as handle:
+        checksum = hashlib.file_digest(handle, "sha256").hexdigest()
+    return {"table": repo_relative(path), "sha256": checksum}
 
 
 def read_split_table(path: Path) -> list[dict]:
@@ -76,6 +84,29 @@ def load_cohort(rows: Iterable[dict], names: list[str], *, dataset: str,
     return cohort
 
 
+def load_islr_cohort(cfg: dict, names: list[str], *, root: Path | None = None,
+                     table: Path | None = None) -> tuple[dict, dict]:
+    processed = cfg["paths"]["processed"]
+    if table is None and root is None:
+        candidates = (processed / "features" / "islr_all.csv", processed / cfg["datasets"]["splits"] / "islr_all.csv")
+        table = next((candidate for candidate in candidates if candidate.is_file()), None)
+    if table is not None:
+        rows = read_split_table(table)
+        details = source_details(table)
+    else:
+        root = root or cfg["paths"]["raw"] / cfg["datasets"]["islr"]
+        if not (root / "train.csv").is_file() or not (root / "train_landmark_files").is_dir():
+            raise ValueError("Google ISLR is missing. Supply --islr-root with the extracted Kaggle dataset "
+                             "or --islr-table with its full 250-sign split table.")
+        frame = islr.load_train_csv(root)
+        labels = {name: i for i, name in enumerate(names)}
+        frame = frame.assign(dataset="islr", split=islr.signer_split(frame, seed=cfg["seed"]),
+                             label=frame["sign"].map(labels))
+        rows = frame[["dataset", "signer", "sign", "label", "split", "path"]].to_dict("records")
+        details = source_details(root / "train.csv") | {"split_seed": cfg["seed"], "val_signers": 3}
+    return load_cohort(rows, names, dataset="islr", splits=("train", "val")), details
+
+
 def read_landmarks(path: Path) -> tuple[np.ndarray, np.ndarray]:
     """Read only the requested inputs from a Session 3 archive or raw ISLR parquet."""
     if path.suffix.lower() == ".npz":
@@ -92,11 +123,16 @@ def read_landmarks(path: Path) -> tuple[np.ndarray, np.ndarray]:
     return points[:, LANDMARK_IDS], size
 
 
+def sequence_indices(n_frames: int, reference_frames: int, max_frames: int, speed: float) -> np.ndarray:
+    count = min(max_frames, max(1, round(reference_frames / speed)))
+    return np.rint(np.linspace(0, n_frames - 1, count)).astype(np.intp)
+
+
 def prepare_sequence(points: np.ndarray, size: np.ndarray, *, reference_frames: int, max_frames: int,
                      speed: float = 1.0, variant: int = 0) -> tuple[np.ndarray, np.ndarray]:
     """Sample the full sign, normalize observed points and right-pad with a frame mask."""
-    count = min(max_frames, max(1, round(reference_frames / speed)))
-    take = np.rint(np.linspace(0, len(points) - 1, count)).astype(np.intp)
+    take = sequence_indices(len(points), reference_frames, max_frames, speed)
+    count = len(take)
     points = transform_landmarks(points[take], size, variant, _MIRROR_SELECTED)
     observed = np.isfinite(points).all(axis=-1)
     if (size > 0).all():
