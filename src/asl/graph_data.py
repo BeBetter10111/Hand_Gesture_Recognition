@@ -5,8 +5,9 @@ from __future__ import annotations
 import numpy as np
 from torch.utils.data import Dataset
 
-from asl.baseline_data import LANDMARK_IDS, prepare_sequence, read_landmarks, sequence_indices
+from asl.baseline_data import LANDMARK_IDS, read_landmarks, sequence_indices
 from asl.feature_store import EMBEDDING_KEYS, EMBEDDING_SIZE, SCHEMA_VERSION, SPATIAL_VARIANTS
+from asl.graph_inputs import prepare_graph_inputs
 from asl.landmarks import N_LANDMARKS
 
 
@@ -61,19 +62,7 @@ class GraphClips(Dataset):
             rng = np.random.default_rng([self.seed, self.epoch, index])
             speed = float(rng.uniform(0.8, 1.25))
             variant = int(rng.integers(len(SPATIAL_VARIANTS)))
-        sequence, frame_mask = prepare_sequence(points.astype(np.float32, copy=False), size,
-                                               reference_frames=self.reference_frames, max_frames=self.max_frames,
-                                               speed=speed, variant=variant)
-        sample = {"landmarks": sequence.reshape(self.max_frames, len(LANDMARK_IDS), 4), "frame_mask": frame_mask}
-        if crops is not None:
-            take = sequence_indices(len(points), self.reference_frames, self.max_frames, speed)
-            mask = hand_mask[take]
-            if SPATIAL_VARIANTS[variant][1]:
-                # The archive already stores the mirrored crop vectors in mirrored side order.
-                mask = mask[:, ::-1]
-            embedding = np.zeros((self.max_frames, 2, EMBEDDING_SIZE), dtype=np.float32)
-            observed = np.zeros((self.max_frames, 2), dtype=bool)
-            embedding[:len(take)] = np.where(mask[..., None], crops[variant][take], 0)
-            observed[:len(take)] = mask
-            sample.update(hand_features=embedding, hand_mask=observed, frame_mask=frame_mask | observed.any(axis=1))
+        sample = prepare_graph_inputs(points, size, reference_frames=self.reference_frames, max_frames=self.max_frames,
+                                      speed=speed, variant=variant, hand_features=None if crops is None else crops[variant],
+                                      hand_mask=hand_mask)
         return sample, clip.label

@@ -7,6 +7,7 @@ import csv
 import json
 import sys
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 import numpy as np
 from sklearn.metrics import confusion_matrix, f1_score
@@ -220,10 +221,16 @@ def main():
                 abs(recorded["macro_f1"] - scores["macro_f1"]) > 1e-9):
             raise ValueError(f"predictions do not reproduce checkpoint metrics for {key}")
         if args.task != "report":
-            temp = prediction_file.with_suffix(".tmp.npz")
-            np.savez_compressed(temp, logits=logits, truth=truth, checkpoint_sha256=metadata["checkpoint_sha256"],
-                                manifest_sha256=metadata["data_source"]["sha256"])
-            temp.replace(prediction_file)
+            handle = NamedTemporaryFile(dir=predictions_dir, suffix=".tmp", delete=False)
+            temp = Path(handle.name)
+            try:
+                with handle:
+                    np.savez_compressed(handle, logits=logits, truth=truth,
+                                        checkpoint_sha256=metadata["checkpoint_sha256"],
+                                        manifest_sha256=metadata["data_source"]["sha256"])
+                temp.replace(prediction_file)
+            finally:
+                temp.unlink(missing_ok=True)
         if key == "torch_transfer":
             matrix = confusion_matrix(truth, guesses, labels=np.arange(len(names)))
         results[key] = {"run": key, "model": label, "clips": len(truth), "signers": signers["test"],

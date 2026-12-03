@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Live ASL recognition</title>
+    <link rel="stylesheet" href="/live.css">
+    <script type="module" src="/live.js"></script>
+</head>
+<body>
+    <main>
+        <header>
+            <div>
+                <h1>Live ASL recognition</h1>
+                <p>Sign one word at a time and pause between signs.</p>
+            </div>
+            <button id="camera" disabled>Start camera</button>
+        </header>
+        <div class="workspace">
+            <section class="camera-panel" aria-labelledby="camera-heading">
+                <div class="panel-heading">
+                    <h2 id="camera-heading">Camera</h2>
+                    <span id="status" role="status" data-state="off">Camera off</span>
+                </div>
+                <div id="stage" class="stage">
+                    <video id="preview" autoplay muted playsinline aria-label="Live webcam preview"></video>
+                    <div id="placeholder">Your camera preview will appear here.</div>
+                </div>
+                <p class="camera-note">Keep your face, shoulders, and both hands in view.</p>
+            </section>
+            <section class="result-panel" aria-labelledby="predictions-heading">
+                <div class="panel-heading">
+                    <h2 id="predictions-heading">Top 3 predictions</h2>
+                </div>
+                <div id="results" aria-live="polite">
+                    <p>Predictions appear after you finish a sign.</p>
+                </div>
+            </section>
+        </div>
+        <p id="error" role="alert" hidden></p>
+    </main>
+</body>
+</html>

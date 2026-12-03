@@ -123,7 +123,7 @@ class HandTracker:
         return tracked, anchored
 
 
-def _label_references(result, landmarks: np.ndarray, width: int, height: int) -> tuple[np.ndarray, np.ndarray]:
+def label_references(result, landmarks: np.ndarray, width: int, height: int) -> tuple[np.ndarray, np.ndarray]:
     hands = np.full((2, 2), np.nan)
     wrists = np.full((2, 2), np.nan)
     for i, side in enumerate(SIDES):
@@ -191,7 +191,7 @@ def iter_tracked_frames(path: Path, detector: HandBoxDetector, holistic_cfg: dic
                         rgb.flags.writeable = False
                         result = holistic.process(rgb)
                         points = holistic_to_array(result)
-                        hands, wrists = _label_references(result, points, width, height)
+                        hands, wrists = label_references(result, points, width, height)
                         tracked, anchored = tracker.update(processed, boxes, hands, wrists)
                         processed += 1
                         yield TrackedFrame(index, bgr, points, tracked, len(boxes),

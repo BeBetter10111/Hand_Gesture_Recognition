@@ -287,6 +287,21 @@ $py = '.\.venv-torch\Scripts\python.exe'
 & $py scripts\evaluate_session6.py torch
 ```
 
+On this workstation, start Docker Desktop and use the local `hand-gesture-session6:cpu`
+image to run the evaluation if Windows Application Control blocks the native Python
+environment. From the repository root, run the following PowerShell commands.
+
+```powershell
+$project = (Get-Location).Path
+docker run --rm --cpus=4 --network=none --env PYTHONDONTWRITEBYTECODE=1 `
+  --mount "type=bind,source=$project,target=/workspace,readonly" `
+  --mount "type=bind,source=$project\models\session6,target=/workspace/models/session6" `
+  --workdir /workspace hand-gesture-session6:cpu python scripts/evaluate_session6.py torch
+```
+
+This runs the trained PyTorch models on the held-out test clips. The webcam command in
+the smoke test displays MediaPipe landmarks. Live sign predictions are part of Session 7.
+
 Use the Session 5 ISLR checkpoint with its companion `metrics.json`. The ablations retain
 the same learning rate, seed, and signer split as the full PyTorch transfer model. The
 MediaPipe-only preparation needs the original ASL Citizen videos, the Session 3 archives,
@@ -306,3 +321,46 @@ $pretrained = '.\models\graph_transformer\islr_imports\1ab34d2d2f81\best.pt'
 `models/session6/report.md` links the full model's confusion matrix and sign-pair counts.
 The directory also contains `framework_comparison.csv`, `ablations.csv`, and the saved
 per-clip logits used to build the report.
+
+## Session 7 · Live webcam demo
+
+Start Docker Desktop, then run this command from the repository root in PowerShell.
+
+```powershell
+.\scripts\live_demo_docker.ps1
+```
+
+Open [the local webcam demo](http://127.0.0.1:8765/), select **Start camera**, and allow camera
+access. Keep your face, shoulders, and hands in view. Sign one word, then pause until three
+predictions appear. The demo recognizes the 50 signs in `configs/signs_50.txt`. It uses hand
+motion and a short pause to detect sign boundaries. Hold a steady position between signs.
+
+The browser sends camera frames to the local container for MediaPipe, YOLO, MobileNetV3,
+and ONNX Runtime inference. Frames stay on this computer and the server processes them in
+memory. Use **Stop camera** to release the camera. If you started the server in the foreground,
+press `Ctrl+C` in PowerShell to stop it. For a background server, run the launcher with
+`-Detach` and stop it with `docker stop hand-gesture-live-8765`. `-Port` changes the host port.
+
+The deployment files are `models/session7/graph_transformer.onnx` and
+`models/session7/keras_baseline.tflite` with their JSON metadata. The demo uses the PyTorch
+Graph Transformer ONNX export. The Keras Conv1D–BiGRU TFLite export uses built-in operators.
+Both preserve the saved models' top three predictions on the export verification clips.
+
+To rebuild the exports from the saved Session 4 and 5 checkpoints, build the Session 7 image
+using the local Session 6 CPU image as its base, then run the two exporters. The benchmark
+replays held-out signing clips and records per-stage median and P95 latency in
+`models/session7/benchmark.md` and `models/session7/benchmark.json`.
+
+```powershell
+Get-Content Dockerfile.session7 -Raw | docker build -t hand-gesture-session7:cpu -
+$project = (Get-Location).Path
+New-Item -ItemType Directory -Force -Path "$project\models\session7" | Out-Null
+$run = @('run', '--rm', '--cpus=4', '--network=none', '--env', 'CUDA_VISIBLE_DEVICES=-1',
+  '--env', 'PYTHONDONTWRITEBYTECODE=1', '--env', 'OPENBLAS_NUM_THREADS=1',
+  '--mount', "type=bind,source=$project,target=/workspace,readonly",
+  '--mount', "type=bind,source=$project\models\session7,target=/workspace/models/session7",
+  '--workdir', '/workspace', 'hand-gesture-session7:cpu', 'python')
+docker @run scripts/export_session7.py onnx
+docker @run scripts/export_session7.py tflite
+docker @run scripts/benchmark_session7.py
+```

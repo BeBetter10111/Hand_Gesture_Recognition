@@ -81,6 +81,14 @@ def landmark_hand_box(points: np.ndarray, width: int, height: int, side: str) ->
     return np.concatenate((low, high))
 
 
+def hand_crop_box(tracked, points, width, height, side):
+    box = tracked[:4]
+    if np.isfinite(box).all() and (box[2:] > box[:2]).all():
+        return box, 1  # tracked YOLO box
+    box = landmark_hand_box(points, width, height, side)
+    return box, 0 if box is None else 2  # MediaPipe landmark box
+
+
 def extract_clip(path: Path, detector, encoder: HandCropEncoder, holistic: dict, *,
                  detector_batch: int, encoder_batch: int, max_gap: int, padding: float,
                  stride: int = 1, detector_stride: int = 1) -> dict:
@@ -110,14 +118,9 @@ def extract_clip(path: Path, detector, encoder: HandCropEncoder, holistic: dict,
                 variant.append(np.zeros((2, EMBEDDING_SIZE), dtype=np.float16))
 
             for side, name in enumerate(SIDES):
-                box = frame.boxes[side, :4]
-                if np.isfinite(box).all() and (box[2:] > box[:2]).all():
-                    source[side] = 1  # tracked YOLO box
-                else:
-                    box = landmark_hand_box(frame.landmarks, width, height, name)
-                    if box is None:
-                        continue
-                    source[side] = 2  # MediaPipe hand landmarks
+                box, source[side] = hand_crop_box(frame.boxes[side], frame.landmarks, width, height, name)
+                if box is None:
+                    continue
                 for variant, (angle, mirror) in enumerate(SPATIAL_VARIANTS):
                     pending.append(crop_box(frame.bgr, box, encoder.image_size, padding, angle, mirror))
                     addresses.append((variant, output_frame, 1 - side if mirror else side))
