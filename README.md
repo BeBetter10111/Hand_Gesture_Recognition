@@ -272,3 +272,37 @@ python scripts/train_graph_transformer.py --mode pretrain \
 Keep the pretraining `best.pt` and `metrics.json` in the same folder. The trainer picks
 the checkpoint with the lowest validation loss and records accuracy and macro-F1 in
 `models/graph_transformer/comparison.csv` alongside the matching Session 4 runs.
+
+## Session 6 · Held-out signer evaluation
+
+Evaluate the saved Session 4 and 5 ASL Citizen checkpoints using the original Session 3
+feature manifest. The evaluator checks the saved vocabulary, feature manifest, and test
+metrics for each checkpoint. It checks the training-time checkpoint hash when available.
+The report compares top-1, top-5, and macro-F1 on the same unseen signers.
+
+```powershell
+$tf = '.\.venv-tf\Scripts\python.exe'
+$py = '.\.venv-torch\Scripts\python.exe'
+& $tf scripts\evaluate_session6.py keras
+& $py scripts\evaluate_session6.py torch
+```
+
+Use the Session 5 ISLR checkpoint with its companion `metrics.json`. The ablations retain
+the same learning rate, seed, and signer split as the full PyTorch transfer model. The
+MediaPipe-only preparation needs the original ASL Citizen videos, the Session 3 archives,
+and the frozen MobileNetV3 ONNX file. It preserves existing MediaPipe crops and rebuilds
+YOLO-sourced slots from the corresponding saved Holistic landmarks and video frames.
+
+```powershell
+$pretrained = '.\models\graph_transformer\islr_imports\1ab34d2d2f81\best.pt'
+& $py scripts\prepare_mediapipe_crops.py
+& $py scripts\train_graph_transformer.py --mode transfer --pretrained $pretrained --no-crops --out models/session6/ablate_no_crops
+& $py scripts\train_graph_transformer.py --mode transfer --pretrained $pretrained --aslc-manifest models/session6/mediapipe_crops/aslc_50.csv --out models/session6/ablate_no_yolo
+& $py scripts\train_graph_transformer.py --mode scratch --learning-rate 0.00035 --out models/session6/ablate_no_islr
+& $py scripts\evaluate_session6.py ablations
+& $py scripts\evaluate_session6.py report
+```
+
+`models/session6/report.md` links the full model's confusion matrix and sign-pair counts.
+The directory also contains `framework_comparison.csv`, `ablations.csv`, and the saved
+per-clip logits used to build the report.

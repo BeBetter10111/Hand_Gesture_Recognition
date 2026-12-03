@@ -100,8 +100,8 @@ def write_comparison(out: Path, keras_root: Path, source: dict) -> None:
                                      **{key: scores[key] for key in ("clips", "accuracy", "macro_f1")}))
 
 
-def train(model, cohort, names, out, *, mode, architecture, settings, source, seed, pretrained):
-    datasets = {split: GraphClips(clips, crops=mode != "pretrain", training=split == "train", seed=seed,
+def train(model, cohort, names, out, *, mode, architecture, settings, source, seed, pretrained, crops):
+    datasets = {split: GraphClips(clips, crops=crops, compact=mode == "pretrain", training=split == "train", seed=seed,
                                   reference_frames=settings["reference_frames"], max_frames=architecture["max_frames"])
                 for split, clips in cohort.items()}
     loaders = {split: DataLoader(dataset, batch_size=settings["batch_size"], shuffle=split == "train",
@@ -141,7 +141,7 @@ def train(model, cohort, names, out, *, mode, architecture, settings, source, se
     scores = {split: run_epoch(model, loader, len(names)) for split, loader in loaders.items() if split != "train"}
     report = {"experiment": out.name, "classes": names, "data_source": source, "architecture": architecture,
               "landmark_ids": LANDMARK_IDS.tolist(), "reference_frames": settings["reference_frames"],
-              "settings": settings, "seed": seed, "pretrained": pretrained,
+              "settings": settings, "seed": seed, "pretrained": pretrained, "crop_features": crops,
               "torch": str(torch.__version__), "platform": platform.system(),
               "parameters": sum(p.numel() for p in model.parameters()),
               "best_epoch": best_epoch, "epochs_completed": epoch,
@@ -166,9 +166,13 @@ def main() -> int:
     parser.add_argument("--out", type=Path)
     parser.add_argument("--epochs", type=int)
     parser.add_argument("--threads", type=int)
+    parser.add_argument("--learning-rate", type=float, help="override the configured initial learning rate")
+    parser.add_argument("--no-crops", action="store_true", help="use only landmarks from the ASL Citizen archives")
     args = parser.parse_args()
     if any(v is not None and v < 1 for v in (args.epochs, args.threads)):
         parser.error("epochs and threads must be positive")
+    if args.learning_rate is not None and (not np.isfinite(args.learning_rate) or args.learning_rate <= 0):
+        parser.error("learning rate must be finite and positive")
     if (args.mode == "transfer") != (args.pretrained is not None):
         parser.error("--mode transfer requires --pretrained and is its only supported mode")
     if args.mode != "pretrain" and (args.islr_root or args.islr_table):
@@ -205,10 +209,14 @@ def main() -> int:
     except (OSError, KeyError, ValueError, RuntimeError) as exc:
         parser.error(str(exc))
 
+    if args.learning_rate is not None:
+        settings["learning_rate"] = args.learning_rate
+
     print(f"Training {experiment} for {len(names)} signs on CPU ({settings['cpu_threads']} threads)", flush=True)
     print({split: len(clips) for split, clips in cohort.items()}, flush=True)
     train(model, cohort, names, out / experiment, mode=args.mode, architecture=architecture,
-          settings=settings, source=source, seed=seed, pretrained=pretrained)
+          settings=settings, source=source, seed=seed, pretrained=pretrained,
+          crops=args.mode != "pretrain" and not args.no_crops)
     if args.mode != "pretrain":
         write_comparison(out, cfg["paths"]["models"] / "keras_baseline", source)
     return 0

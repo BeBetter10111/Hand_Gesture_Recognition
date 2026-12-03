@@ -68,6 +68,19 @@ def crop_box(bgr: np.ndarray, box: np.ndarray, image_size: int, padding: float,
     return cv2.warpAffine(bgr, transform, (image_size, image_size), borderValue=border)
 
 
+def landmark_hand_box(points: np.ndarray, width: int, height: int, side: str) -> np.ndarray | None:
+    """Build the pixel box used when a hand is visible in Holistic landmarks."""
+    xy = points[PART_SLICES[f"{side}_hand"], :2]
+    xy = xy[np.isfinite(xy).all(axis=1)] * (width, height)
+    if len(xy) < 3:
+        return None
+    xy = xy.clip(0, (width, height))
+    low, high = xy.min(axis=0), xy.max(axis=0)
+    if (high <= low).any():
+        return None
+    return np.concatenate((low, high))
+
+
 def extract_clip(path: Path, detector, encoder: HandCropEncoder, holistic: dict, *,
                  detector_batch: int, encoder_batch: int, max_gap: int, padding: float,
                  stride: int = 1, detector_stride: int = 1) -> dict:
@@ -101,15 +114,9 @@ def extract_clip(path: Path, detector, encoder: HandCropEncoder, holistic: dict,
                 if np.isfinite(box).all() and (box[2:] > box[:2]).all():
                     source[side] = 1  # tracked YOLO box
                 else:
-                    xy = frame.landmarks[PART_SLICES[f"{name}_hand"], :2]
-                    xy = xy[np.isfinite(xy).all(axis=1)] * (width, height)
-                    if len(xy) < 3:
+                    box = landmark_hand_box(frame.landmarks, width, height, name)
+                    if box is None:
                         continue
-                    xy = xy.clip(0, (width, height))
-                    low, high = xy.min(axis=0), xy.max(axis=0)
-                    if (high <= low).any():
-                        continue
-                    box = np.concatenate((low, high))
                     source[side] = 2  # MediaPipe hand landmarks
                 for variant, (angle, mirror) in enumerate(SPATIAL_VARIANTS):
                     pending.append(crop_box(frame.bgr, box, encoder.image_size, padding, angle, mirror))

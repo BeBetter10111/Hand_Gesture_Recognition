@@ -49,3 +49,18 @@ def test_training_crop_mask_tracks_mirrored_archive_and_frame_padding(tmp_path, 
     np.testing.assert_array_equal(sample["hand_mask"], [[False, True], [False, False], [False, False], [False, False]])
     np.testing.assert_array_equal(sample["frame_mask"], [True, False, False, False])
     np.testing.assert_array_equal(sample["hand_features"][:, :, 0], [[0, 7], [0, 0], [0, 0], [0, 0]])
+
+
+def test_aslc_without_crops_keeps_landmark_precision_and_sampling(tmp_path):
+    path = tmp_path / "clip.npz"
+    points = np.random.default_rng(42).random((17, 543, 3), dtype=np.float32)
+    embeddings = np.zeros((17, 2, EMBEDDING_SIZE), np.float16)
+    np.savez(path, schema_version=SCHEMA_VERSION, landmarks=points, image_size=[640, 480],
+             hand_mask=np.zeros((17, 2), bool), hand_features=embeddings)
+    clips = [Clip(path, 0, "signer")]
+    options = dict(training=False, seed=42, reference_frames=3, max_frames=5)
+    with_crops, _ = GraphClips(clips, crops=True, **options)[0]
+    without_crops, _ = GraphClips(clips, crops=False, **options)[0]
+    assert set(without_crops) == {"landmarks", "frame_mask"}
+    for key in without_crops:
+        np.testing.assert_array_equal(without_crops[key], with_crops[key])

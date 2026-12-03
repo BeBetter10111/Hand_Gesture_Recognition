@@ -11,9 +11,11 @@ from asl.landmarks import N_LANDMARKS
 
 
 class GraphClips(Dataset):
-    def __init__(self, clips, *, crops: bool, training: bool, seed: int, reference_frames: int, max_frames: int):
+    def __init__(self, clips, *, crops: bool, training: bool, seed: int, reference_frames: int, max_frames: int,
+                 compact: bool = False):
         self.clips = clips
         self.crops = crops
+        self.compact = compact
         self.training = training
         self.seed = seed
         self.epoch = 0
@@ -27,11 +29,13 @@ class GraphClips(Dataset):
     def _load(self, path):
         if not self.crops:
             points, size = read_landmarks(path)
-            if len(points) > self.max_frames:
-                take = sequence_indices(len(points), self.max_frames, self.max_frames, 1.0)
-                points = points[take]
-            # Keep a compact cache so ISLR parquets are read once during a CPU notebook run.
-            return points.astype(np.float16), size, None, None
+            if self.compact:
+                if len(points) > self.max_frames:
+                    take = sequence_indices(len(points), self.max_frames, self.max_frames, 1.0)
+                    points = points[take]
+                # Keep the ISLR pretraining cache small on CPU notebook runners.
+                points = points.astype(np.float16)
+            return points, size, None, None
 
         with np.load(path, allow_pickle=False) as archive:
             if int(archive["schema_version"]) != SCHEMA_VERSION:
