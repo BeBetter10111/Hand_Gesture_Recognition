@@ -8,6 +8,7 @@ import hashlib
 import json
 import os
 import sys
+import time
 from importlib.metadata import version
 from multiprocessing import Pool, freeze_support
 from pathlib import Path
@@ -113,24 +114,49 @@ def digest(path: Path) -> str:
         return hashlib.file_digest(handle, "sha256").hexdigest()
 
 
+def wait_for_sources(rows, idle_seconds):
+    """Feed completed downloads to the worker pool while the other clips arrive."""
+    pending = {from_repo(row["path"]): row for row in rows}
+    last_ready = time.monotonic()
+    while pending:
+        parents = {path.parent for path in pending}
+        names = {directory: set(os.listdir(directory)) if directory.is_dir() else set() for directory in parents}
+        ready = [path for path in pending if path.name in names[path.parent]]
+        if ready:
+            last_ready = time.monotonic()
+            for path in ready:
+                yield pending.pop(path)
+        elif time.monotonic() - last_ready >= idle_seconds:
+            # The usual missing-file handling records the remaining rows in the manifest.
+            yield from pending.values()
+            return
+        else:
+            time.sleep(4)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--table", type=Path, help="split CSV from make_splits.py (default aslc_50.csv)")
     parser.add_argument("--out", type=Path, help="output root (default data/processed/features)")
     parser.add_argument("--workers", type=int, help="concurrent clip processes (see configs/default.yaml)")
+    parser.add_argument("--clips-per-worker", type=int, help="recycle each worker after this many clips")
     parser.add_argument("--limit", type=int, help="process at most this many rows, for a smoke test")
     parser.add_argument("--stride", type=int, default=1, help="extract every Nth video frame (default: all)")
     parser.add_argument("--detector-stride", type=int, default=1,
                         help="run YOLO on every Nth extracted frame, with MediaPipe crops between")
+    parser.add_argument("--wait-for-sources", type=int, default=0,
+                        help="idle seconds to wait for videos being downloaded in parallel")
     parser.add_argument("--export-encoder", action="store_true", help="export the frozen MobileNetV3 encoder and exit")
     args = parser.parse_args()
     cfg = load_config()
     feature_cfg = cfg["features"]
     workers = feature_cfg["workers"] if args.workers is None else args.workers
-    if workers < 1 or (args.limit is not None and args.limit < 1):
-        parser.error("--workers and --limit must be positive")
+    if workers < 1 or any(value is not None and value < 1 for value in (args.limit, args.clips_per_worker)):
+        parser.error("--workers, --limit and --clips-per-worker must be positive")
     if args.stride < 1 or args.detector_stride < 1:
         parser.error("--stride and --detector-stride must be positive")
+    if args.wait_for_sources < 0:
+        parser.error("--wait-for-sources cannot be negative")
     encoder = from_repo(feature_cfg["encoder"])
     if args.export_encoder:
         from asl.crop_features import export_encoder
@@ -184,12 +210,17 @@ def main() -> int:
                     holistic=cfg["holistic"], extraction=extraction)
     os.environ.setdefault("MPLCONFIGDIR", str(cfg["paths"]["models"] / "matplotlib"))
     print(f"Extracting {len(rows)} clips with {workers} CPU worker(s)", flush=True)
-    if workers == 1:
+    ready = wait_for_sources(rows, args.wait_for_sources) if args.wait_for_sources else rows
+    if workers == 1 and args.clips_per_worker is None:
         init_worker(settings)
-        results = list(tqdm(map(process_clip, rows), total=len(rows), unit="clip"))
+        results = list(tqdm(map(process_clip, ready), total=len(rows), unit="clip"))
     else:
-        with Pool(workers, initializer=init_worker, initargs=(settings,)) as pool:
-            results = list(tqdm(pool.imap(process_clip, rows), total=len(rows), unit="clip"))
+        with Pool(workers, initializer=init_worker, initargs=(settings,), maxtasksperchild=args.clips_per_worker) as pool:
+            mapped = pool.imap_unordered(process_clip, ready) if args.wait_for_sources else pool.imap(process_clip, ready)
+            results = list(tqdm(mapped, total=len(rows), unit="clip"))
+    if args.wait_for_sources:
+        by_path = {row["path"]: row for row in results}
+        results = [by_path[row["path"]] for row in rows]
     table_name = table.stem + (f"_first{args.limit}" if args.limit else "")
     manifest = out / f"{table_name}.csv"
     write_manifest(manifest, results)

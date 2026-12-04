@@ -58,11 +58,14 @@ def main() -> int:
     parser.add_argument("--epochs", type=int, help="maximum ASL Citizen epochs")
     parser.add_argument("--pretrain-epochs", type=int, help="maximum ISLR epochs")
     parser.add_argument("--threads", type=int, help="TensorFlow CPU threads")
+    parser.add_argument("--save-test-logits", action="store_true")
     args = parser.parse_args()
     if any(value is not None and value < 1 for value in (args.epochs, args.pretrain_epochs, args.threads)):
         parser.error("epoch counts and thread count must be positive")
     if args.islr_checkpoint and args.experiment != "transfer":
         parser.error("--islr-checkpoint requires --experiment transfer")
+    if args.save_test_logits and args.experiment == "pretrain":
+        parser.error("--save-test-logits requires an ASL Citizen experiment")
 
     cfg = load_config()
     options = cfg["keras_baseline"]
@@ -127,7 +130,7 @@ def main() -> int:
     sizes = {split: len(clips) for split, clips in aslc.items()}
     print(f"Training {experiment} on {len(names)} ASL Citizen signs with split sizes {sizes}", flush=True)
     train(model, aslc, names, out / experiment, experiment=experiment, data_source=aslc_source,
-          settings=settings, keep_in_memory=True)
+          settings=settings, keep_in_memory=True, save_test_logits=args.save_test_logits)
     write_comparison(out, aslc_source)
     print(f"Saved Session 4 results under {out}", flush=True)
     return 0

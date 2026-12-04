@@ -6,6 +6,7 @@ import csv
 import hashlib
 from dataclasses import dataclass
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from typing import Iterable
 
 import numpy as np
@@ -46,6 +47,23 @@ def source_details(path: Path) -> dict:
 def read_split_table(path: Path) -> list[dict]:
     with path.open(encoding="utf-8-sig", newline="") as handle:
         return list(csv.DictReader(handle))
+
+
+def save_test_predictions(path, batches, clips, metadata):
+    """Publish logits from the best checkpoint in the manifest's test order."""
+    truth = np.array([clip.label for clip in clips], dtype=np.int32)
+    logits = np.concatenate(batches)
+    if logits.shape != (len(truth), len(metadata["classes"])) or not np.isfinite(logits).all():
+        raise ValueError("test predictions have unexpected dimensions or nonfinite scores")
+    handle = NamedTemporaryFile(dir=path.parent, suffix=".tmp", delete=False)
+    temporary = Path(handle.name)
+    try:
+        with handle:
+            np.savez_compressed(handle, logits=logits, truth=truth, checkpoint_sha256=metadata["checkpoint_sha256"],
+                                manifest_sha256=metadata["data_source"]["sha256"])
+        temporary.replace(path)
+    finally:
+        temporary.unlink(missing_ok=True)
 
 
 def load_cohort(rows: Iterable[dict], names: list[str], *, dataset: str,

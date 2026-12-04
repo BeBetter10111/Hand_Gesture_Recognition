@@ -34,6 +34,33 @@ class HandFrame:
     crops: np.ndarray
 
 
+def hand_landmarks_payload(side, points):
+    """Keep MediaPipe's point indices and encode missing coordinates as JSON nulls."""
+    visible = np.isfinite(points).all(axis=1)
+    if not visible.any():
+        return None
+    return {"side": side, "points": [point.tolist() if valid else None
+                                     for point, valid in zip(points, visible, strict=True)]}
+
+
+def inspect_hand_image(bgr):
+    """Find hands in a still image with no pose or motion requirement."""
+    from mediapipe.python.solutions.hands import HAND_CONNECTIONS, Hands
+
+    rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
+    with Hands(static_image_mode=True, max_num_hands=2) as hands:
+        result = hands.process(rgb)
+    landmarks = []
+    for hand, handedness in zip(result.multi_hand_landmarks or (), result.multi_handedness or (), strict=True):
+        # MediaPipe Hands assumes a mirrored input. The browser sends the original image.
+        side = "left" if handedness.classification[0].label == "Right" else "right"
+        points = np.asarray([(point.x, point.y, point.z) for point in hand.landmark], dtype=np.float32)
+        payload = hand_landmarks_payload(side, points)
+        if payload is not None:
+            landmarks.append(payload)
+    return {"hand_landmarks": landmarks, "hand_connections": sorted(HAND_CONNECTIONS)}
+
+
 def hand_speed(previous, current, dt, aspect):
     """Estimate hand motion relative to the shoulders, in shoulder widths per second."""
     coordinates = np.array([1, aspect], dtype=np.float32)
@@ -156,7 +183,7 @@ class LiveSession:
     def close(self):
         self.holistic.close()
 
-    def push(self, bgr, timestamp):
+    def push(self, bgr, timestamp, *, include_hand_landmarks=False):
         if not np.isfinite(timestamp) or timestamp < 0:
             raise ValueError("frame timestamp must be finite and nonnegative")
         if self.segmenter.previous is not None and timestamp <= self.segmenter.previous[0]:
@@ -201,6 +228,9 @@ class LiveSession:
         frames = self.segmenter.push(timestamp, HandFrame(points, vectors, visible), height / width)
         timings["segmentation"] = (perf_counter() - step) * 1000
         event = {"state": "signing" if self.segmenter.signing else "ready", "hands": int(visible.sum())}
+        if include_hand_landmarks:
+            event["hand_landmarks"] = [hand for side, part in zip(SIDES, _HANDS, strict=True)
+                                       if (hand := hand_landmarks_payload(side, points[part])) is not None]
         if frames is not None:
             step = perf_counter()
             event["predictions"] = self.models.classify(frames, self.size)

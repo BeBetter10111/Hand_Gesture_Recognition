@@ -13,7 +13,7 @@ import numpy as np
 import tensorflow as tf
 from sklearn.metrics import accuracy_score, f1_score
 
-from asl.baseline_data import LANDMARK_IDS, N_CHANNELS, batches
+from asl.baseline_data import LANDMARK_IDS, N_CHANNELS, batches, save_test_predictions
 
 
 def build_classifier(max_frames: int, names: list[str], *, pretrained: keras.Model | None = None,
@@ -67,22 +67,28 @@ def make_dataset(clips, *, seed: int, training: bool, keep_in_memory: bool, batc
     return dataset.with_options(options).prefetch(1)
 
 
-def evaluate(model: keras.Model, dataset, n_classes: int) -> dict:
+def evaluate(model: keras.Model, dataset, n_classes: int, *, logits_batches=None) -> dict:
     @tf.function(reduce_retracing=True)
     def predict(inputs):
-        return tf.argmax(model(inputs, training=False), axis=-1)
+        logits = model(inputs, training=False)
+        guesses = tf.argmax(logits, axis=-1)
+        return guesses if logits_batches is None else (guesses, logits)
 
     labels, predictions = [], []
     for inputs, target in dataset:
         labels.append(target.numpy())
-        predictions.append(predict(inputs).numpy())
+        output = predict(inputs)
+        if logits_batches is not None:
+            output, logits = output
+            logits_batches.append(logits.numpy())
+        predictions.append(output.numpy())
     truth, predicted = np.concatenate(labels), np.concatenate(predictions)
     return {"clips": len(truth), "accuracy": float(accuracy_score(truth, predicted)),
             "macro_f1": float(f1_score(truth, predicted, labels=np.arange(n_classes), average="macro", zero_division=0))}
 
 
 def train(model: keras.Model, cohort: dict, names: list[str], out: Path, *, experiment: str,
-          data_source: dict, settings: dict, keep_in_memory: bool) -> tuple[keras.Model, dict]:
+          data_source: dict, settings: dict, keep_in_memory: bool, save_test_logits: bool = False) -> tuple[keras.Model, dict]:
     out.mkdir(parents=True, exist_ok=True)
     batch_options = {key: settings[key] for key in ("reference_frames", "max_frames", "batch_size")}
     datasets = {split: make_dataset(clips, seed=settings["seed"], training=split == "train",
@@ -106,7 +112,9 @@ def train(model: keras.Model, cohort: dict, names: list[str], out: Path, *, expe
         raise RuntimeError(f"{experiment} did not produce a valid validation loss")
     best_epoch = int(np.argmin(np.where(np.isfinite(losses), losses, np.inf))) + 1
     best = keras.models.load_model(checkpoint, compile=False)
-    scores = {split: evaluate(best, data, len(names)) for split, data in datasets.items() if split != "train"}
+    logits_batches = [] if save_test_logits else None
+    scores = {split: evaluate(best, data, len(names), logits_batches=logits_batches if split == "test" else None)
+              for split, data in datasets.items() if split != "train"}
     with checkpoint.open("rb") as handle:
         checkpoint_hash = hashlib.file_digest(handle, "sha256").hexdigest()
     report = {"experiment": experiment, "classes": names, "data_source": data_source, "settings": settings,
@@ -117,6 +125,8 @@ def train(model: keras.Model, cohort: dict, names: list[str], out: Path, *, expe
               "split_sizes": {split: len(clips) for split, clips in cohort.items()},
               "signer_counts": {split: len({clip.signer for clip in clips}) for split, clips in cohort.items()},
               "metrics": scores}
+    if save_test_logits:
+        save_test_predictions(out / "test_predictions.npz", logits_batches, cohort["test"], report)
     (out / "metrics.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     for split, score in scores.items():
         print(f"{experiment} {split}: {score['accuracy']:.2%} accuracy, {score['macro_f1']:.4f} macro-F1", flush=True)

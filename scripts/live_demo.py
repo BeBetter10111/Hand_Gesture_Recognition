@@ -15,7 +15,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from asl.config import REPO_ROOT, load_config  # noqa: E402
-from asl.live_recognition import CAPTURE_FPS, CAPTURE_SIZE, LiveModels, LiveSession  # noqa: E402
+from asl.live_recognition import CAPTURE_FPS, CAPTURE_SIZE, LiveModels, LiveSession, inspect_hand_image  # noqa: E402
 
 
 class DemoServer(ThreadingHTTPServer):
@@ -78,11 +78,14 @@ class DemoHandler(BaseHTTPRequestHandler):
                 self.send_json(403, {"error": "The demo accepts camera frames from localhost."})
                 return
             if self.path == "/start":
+                from mediapipe.python.solutions.hands import HAND_CONNECTIONS
+
                 with self.server.lock:
                     self.server.end_session()
                     self.server.session = LiveSession(self.server.models)
                     self.server.token = secrets.token_urlsafe(24)
-                    response = {"session": self.server.token, "fps": CAPTURE_FPS, "size": CAPTURE_SIZE}
+                    response = {"session": self.server.token, "fps": CAPTURE_FPS, "size": CAPTURE_SIZE,
+                                "hand_connections": sorted(HAND_CONNECTIONS)}
             elif self.path == "/stop":
                 with self.server.lock:
                     if self.server.token and self.headers.get("X-Camera-Session") == self.server.token:
@@ -93,6 +96,10 @@ class DemoHandler(BaseHTTPRequestHandler):
                 if response is None:
                     self.send_json(409, {"error": "Camera session expired. Start the camera again."})
                     return
+            elif self.path == "/inspect-image":
+                frame = self.read_frame()
+                with self.server.lock:
+                    response = inspect_hand_image(frame)
             else:
                 self.send_json(404, {"error": "Endpoint not found."})
                 return
@@ -103,22 +110,27 @@ class DemoHandler(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError):
             self.close_connection = True
 
-    def process_frame(self):
+    def read_frame(self):
         self.connection.settimeout(15)
         length = int(self.headers.get("Content-Length", "0"))
         if self.headers.get_content_type() != "image/jpeg" or not 0 < length <= self.MAX_JPEG_BYTES:
-            raise ValueError("camera frame must be a JPEG smaller than 512 KiB")
-        timestamp = float(self.headers.get("X-Frame-Time", "nan"))
+            raise ValueError("input must be a JPEG smaller than 512 KiB")
         payload = self.rfile.read(length)
         if len(payload) != length:
-            raise ValueError("incomplete camera frame")
+            raise ValueError("incomplete image")
         frame = cv2.imdecode(np.frombuffer(payload, dtype=np.uint8), cv2.IMREAD_COLOR)
         if frame is None or max(frame.shape[:2]) > CAPTURE_SIZE:
-            raise ValueError(f"camera frame must decode to at most {CAPTURE_SIZE} pixels on each side")
+            raise ValueError(f"image must decode to at most {CAPTURE_SIZE} pixels on each side")
+        return frame
+
+    def process_frame(self):
+        timestamp = float(self.headers.get("X-Frame-Time", "nan"))
+        frame = self.read_frame()
         with self.server.lock:
             if self.server.token is None or self.headers.get("X-Camera-Session") != self.server.token:
                 return None
-            event, _ = self.server.session.push(frame, timestamp)
+            event, _ = self.server.session.push(frame, timestamp,
+                                                include_hand_landmarks=self.headers.get("X-Hand-Debug") == "1")
             return event
 
 

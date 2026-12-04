@@ -16,7 +16,9 @@ from sklearn.metrics import f1_score
 from torch.utils.data import DataLoader
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from asl.baseline_data import LANDMARK_IDS, load_cohort, load_islr_cohort, read_split_table, source_details  # noqa: E402
+from asl.baseline_data import (  # noqa: E402
+    LANDMARK_IDS, load_cohort, load_islr_cohort, read_split_table, save_test_predictions, source_details,
+)
 from asl.config import REPO_ROOT, load_config  # noqa: E402
 from asl.datasets.islr import load_vocab  # noqa: E402
 from asl.graph_data import GraphClips  # noqa: E402
@@ -54,7 +56,7 @@ def load_pretrained(path: Path, target_names: list[str], model_options: dict, re
     return model
 
 
-def run_epoch(model, loader, n_classes: int, optimizer=None) -> dict:
+def run_epoch(model, loader, n_classes: int, optimizer=None, *, logits_batches=None) -> dict:
     training = optimizer is not None
     model.train(training)
     loss_sum = 0.0
@@ -74,6 +76,8 @@ def run_epoch(model, loader, n_classes: int, optimizer=None) -> dict:
             loss_sum += float(loss.detach()) * len(target)
             true.append(target.numpy())
             predicted.append(logits.detach().argmax(dim=1).numpy())
+            if logits_batches is not None:
+                logits_batches.append(logits.detach().numpy())
             if training and len(loader) >= 200 and (batch == 1 or batch % 200 == 0):
                 print(f"  Batch {batch}/{len(loader)}", flush=True)
     truth, guesses = np.concatenate(true), np.concatenate(predicted)
@@ -100,7 +104,8 @@ def write_comparison(out: Path, keras_root: Path, source: dict) -> None:
                                      **{key: scores[key] for key in ("clips", "accuracy", "macro_f1")}))
 
 
-def train(model, cohort, names, out, *, mode, architecture, settings, source, seed, pretrained, crops):
+def train(model, cohort, names, out, *, mode, architecture, settings, source, seed, pretrained, crops,
+          save_test_logits=False):
     datasets = {split: GraphClips(clips, crops=crops, compact=mode == "pretrain", training=split == "train", seed=seed,
                                   reference_frames=settings["reference_frames"], max_frames=architecture["max_frames"])
                 for split, clips in cohort.items()}
@@ -138,7 +143,9 @@ def train(model, cohort, names, out, *, mode, architecture, settings, source, se
                 break
 
     model.load_state_dict(torch.load(checkpoint, map_location="cpu", weights_only=True))
-    scores = {split: run_epoch(model, loader, len(names)) for split, loader in loaders.items() if split != "train"}
+    logits_batches = [] if save_test_logits else None
+    scores = {split: run_epoch(model, loader, len(names), logits_batches=logits_batches if split == "test" else None)
+              for split, loader in loaders.items() if split != "train"}
     report = {"experiment": out.name, "classes": names, "data_source": source, "architecture": architecture,
               "landmark_ids": LANDMARK_IDS.tolist(), "reference_frames": settings["reference_frames"],
               "settings": settings, "seed": seed, "pretrained": pretrained, "crop_features": crops,
@@ -149,6 +156,8 @@ def train(model, cohort, names, out, *, mode, architecture, settings, source, se
               "split_sizes": {split: len(clips) for split, clips in cohort.items()},
               "signer_counts": {split: len({clip.signer for clip in clips}) for split, clips in cohort.items()},
               "metrics": scores}
+    if save_test_logits:
+        save_test_predictions(out / "test_predictions.npz", logits_batches, cohort["test"], report)
     (out / "metrics.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     for split, score in scores.items():
         print(f"{split}: {score['accuracy']:.2%} accuracy, {score['macro_f1']:.4f} macro-F1", flush=True)
@@ -168,6 +177,7 @@ def main() -> int:
     parser.add_argument("--threads", type=int)
     parser.add_argument("--learning-rate", type=float, help="override the configured initial learning rate")
     parser.add_argument("--no-crops", action="store_true", help="use only landmarks from the ASL Citizen archives")
+    parser.add_argument("--save-test-logits", action="store_true")
     args = parser.parse_args()
     if any(v is not None and v < 1 for v in (args.epochs, args.threads)):
         parser.error("epochs and threads must be positive")
@@ -177,6 +187,8 @@ def main() -> int:
         parser.error("--mode transfer requires --pretrained and is its only supported mode")
     if args.mode != "pretrain" and (args.islr_root or args.islr_table):
         parser.error("--islr-root and --islr-table require --mode pretrain")
+    if args.save_test_logits and args.mode == "pretrain":
+        parser.error("--save-test-logits requires an ASL Citizen experiment")
 
     cfg = load_config()
     seed = cfg["seed"]
@@ -216,7 +228,7 @@ def main() -> int:
     print({split: len(clips) for split, clips in cohort.items()}, flush=True)
     train(model, cohort, names, out / experiment, mode=args.mode, architecture=architecture,
           settings=settings, source=source, seed=seed, pretrained=pretrained,
-          crops=args.mode != "pretrain" and not args.no_crops)
+          crops=args.mode != "pretrain" and not args.no_crops, save_test_logits=args.save_test_logits)
     if args.mode != "pretrain":
         write_comparison(out, cfg["paths"]["models"] / "keras_baseline", source)
     return 0

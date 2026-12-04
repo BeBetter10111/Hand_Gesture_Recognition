@@ -110,18 +110,19 @@ def write_csv(path, fields, rows):
         writer.writerows(rows)
 
 
-def write_confusion(out, matrix, names):
+def write_confusion(out, matrix, names, *, title="PyTorch Graph Transformer with ISLR on unseen signers"):
     from matplotlib import pyplot as plt
 
     write_csv(out / "confusion_matrix.csv", ("true_sign", *names),
               [dict(zip(names, row, strict=True), true_sign=name) for name, row in zip(names, matrix, strict=True)])
     support = matrix.sum(axis=1, keepdims=True)
     fractions = np.divide(matrix, support, out=np.zeros(matrix.shape, dtype=float), where=support != 0)
-    fig, ax = plt.subplots(figsize=(13, 12), layout="constrained")
+    height = max(12, 0.18 * len(names))
+    fig, ax = plt.subplots(figsize=(height + 1, height), layout="constrained")
     image = ax.imshow(fractions, vmin=0, vmax=1, cmap="Blues", interpolation="nearest")
     ax.set_xticks(np.arange(len(names)), names, rotation=90, fontsize=7)
     ax.set_yticks(np.arange(len(names)), names, fontsize=7)
-    ax.set(xlabel="Predicted sign", ylabel="True sign", title="PyTorch Graph Transformer with ISLR on unseen signers")
+    ax.set(xlabel="Predicted sign", ylabel="True sign", title=title)
     fig.colorbar(image, ax=ax, shrink=0.8, label="Fraction of clips for each true sign")
     fig.savefig(out / "confusion_matrix.png", dpi=150)
     plt.close(fig)

@@ -2,7 +2,7 @@ import numpy as np
 
 from asl.feature_store import EMBEDDING_SIZE
 from asl.landmarks import N_LANDMARKS, PART_SLICES
-from asl.live_recognition import HandFrame, SignSegmenter
+from asl.live_recognition import HandFrame, SignSegmenter, hand_landmarks_payload
 
 
 def hand_frame(x):
@@ -35,3 +35,14 @@ def test_capture_gap_does_not_join_unrelated_hand_frames():
     assert segmenter.signing
     assert segmenter.push(2.0, hand_frame(None), 0.75) is None
     assert not segmenter.signing
+
+
+def test_hand_overlay_preserves_joint_ids_when_a_point_is_missing():
+    points = np.full((21, 3), np.nan, dtype=np.float32)
+    assert hand_landmarks_payload("left", points) is None
+    points[8] = [0.25, 0.5, -0.125]
+    result = hand_landmarks_payload("left", points)
+    assert result["side"] == "left"
+    assert len(result["points"]) == 21
+    assert result["points"][0] is None
+    assert result["points"][8] == [0.25, 0.5, -0.125]

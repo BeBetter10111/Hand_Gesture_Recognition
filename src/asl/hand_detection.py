@@ -167,9 +167,12 @@ def iter_tracked_frames(path: Path, detector: HandBoxDetector, holistic_cfg: dic
         tracker = None
         with new_holistic(holistic_cfg) as holistic:
             while True:
-                ok, frame = cap.read()
+                ok = cap.grab()
                 if ok:
                     if frame_index % stride == 0:
+                        ok, frame = cap.retrieve()
+                        if not ok:
+                            raise OSError(f"cannot retrieve frame {frame_index} from {path}")
                         frames.append(frame)
                         indices.append(frame_index)
                     frame_index += 1
