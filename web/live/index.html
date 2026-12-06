@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Live ASL recognition</title>
+    <link rel="stylesheet" href="/live.css">
+    <script type="module" src="/live.js"></script>
+</head>
+<body>
+    <main>
+        <header>
+            <div>
+                <h1>Live ASL recognition</h1>
+                <p>Sign one word at a time and pause between signs.</p>
+            </div>
+            <div class="actions">
+                <button id="test-image" class="secondary" type="button">Test an image</button>
+                <input id="image-file" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+                <button id="camera" type="button" disabled>Start camera</button>
+            </div>
+        </header>
+        <div class="workspace">
+            <section class="camera-panel" aria-labelledby="camera-heading">
+                <div class="panel-heading">
+                    <h2 id="camera-heading">Camera</h2>
+                    <span id="status" role="status" data-state="off">Camera off</span>
+                </div>
+                <div id="stage" class="stage">
+                    <video id="preview" autoplay muted playsinline aria-label="Live webcam preview"></video>
+                    <canvas id="hand-preview" aria-label="Hand landmark overlay"></canvas>
+                    <div id="placeholder">Your camera preview will appear here.</div>
+                </div>
+                <div class="camera-note">
+                    <label class="landmark-toggle">
+                        <input id="show-landmarks" type="checkbox" checked> Show hand landmarks
+                    </label>
+                    <p id="hand-summary" hidden></p>
+                    <p>Keep your face, shoulders, and both hands in view when signing.</p>
+                </div>
+            </section>
+            <div class="results-column">
+                <section class="result-panel" aria-labelledby="sentence-heading">
+                    <div class="panel-heading">
+                        <h2 id="sentence-heading">Sentence</h2>
+                    </div>
+                    <div class="sentence-body">
+                        <textarea id="sentence" aria-labelledby="sentence-heading" rows="3" placeholder="Sign to add words, or edit here."></textarea>
+                        <div class="actions sentence-actions">
+                            <button id="finish-sentence" type="button" disabled>Finish sentence</button>
+                            <button id="undo-sentence" class="secondary" type="button" disabled>Undo</button>
+                            <button id="clear-sentence" class="secondary" type="button" disabled>Clear</button>
+                        </div>
+                    </div>
+                </section>
+                <section class="result-panel" aria-labelledby="predictions-heading">
+                    <div class="panel-heading">
+                        <h2 id="predictions-heading">Top 3 predictions</h2>
+                    </div>
+                    <div id="results" aria-live="polite">
+                        <p>Predictions appear after you finish a sign.</p>
+                    </div>
+                </section>
+            </div>
+        </div>
+        <p id="error" role="alert" hidden></p>
+    </main>
+</body>
+</html>

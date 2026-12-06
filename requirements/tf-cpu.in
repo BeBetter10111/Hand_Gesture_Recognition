@@ -1,0 +1,7 @@
+# TensorFlow environment: Keras baselines and TFLite export.
+# TF 2.18 still supports numpy<2 / protobuf<5, which mediapipe 0.10.21 needs.
+# (Native Windows TensorFlow is CPU-only since 2.11 — that is fine for this project.)
+-r common.in
+tensorflow==2.18.1
+# keras 3 releases newer than ~3.8 target newer TF; keep the one released alongside TF 2.18.
+keras==3.8.0

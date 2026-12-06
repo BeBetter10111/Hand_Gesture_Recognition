@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Virtual environments (one per framework)
+.venv*/
+venv*/
+
+# Data and models stay out of git (only folder placeholders are tracked)
+data/raw/*
+data/interim/*
+data/processed/*
+!data/**/.gitkeep
+models/
+runs/
+*.pt
+*.onnx
+*.tflite
+*.keras
+*.h5
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

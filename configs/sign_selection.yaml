@@ -1,0 +1,37 @@
+# Rules used by scripts/select_signs.py to build configs/signs_50.txt and signs_100.txt.
+# Changing anything here changes the sign lists — re-run select_signs.py and make_splits.py.
+
+seed: 42
+sizes: [50, 100]   # each list is a superset of the previous one
+
+# ISLR name -> ASL Citizen gloss, for words whose gloss is named differently but is
+# clearly the same sign. Only add pairs you are sure about.
+aliases:
+  mom: MOTHER
+  dad: FATHER
+  shoe: SHOES
+  garbage: TRASH
+
+# Signs that are forced into the first list. They are groups of look-alike signs, put in
+# on purpose so the evaluation shows whether the model can tell close signs apart.
+must_include:
+  # same open-5 handshape and thumb tap, only the place differs (chin vs forehead)
+  - mom
+  - dad
+  # index finger points at the face; only the target location differs
+  - nose
+  - mouth
+  - ear
+  # same small twist at the same place; only the handshape differs (B / G / Y)
+  - blue
+  - green
+  - yellow
+  # common answers, short and fast
+  - "yes"   # quoted: YAML would otherwise read yes/no as booleans
+  - "no"
+
+# Minimum clips per split for a sign to be usable (ASL Citizen has ~15 / 4 / 12).
+min_clips:
+  train: 10
+  val: 2
+  test: 8

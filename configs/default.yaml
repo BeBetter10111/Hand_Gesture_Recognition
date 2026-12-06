@@ -1,0 +1,78 @@
+# Default project config. Scripts load it with `asl.config.load_config()`.
+# Relative paths are resolved against the repository root.
+
+seed: 42
+
+paths:
+  raw: data/raw              # downloaded datasets, untouched (ASL Citizen, Google ISLR)
+  interim: data/interim      # per-clip landmark parquet / npy, detector outputs
+  processed: data/processed  # final .npz features + split files used for training
+  models: models             # checkpoints and exported ONNX / TFLite files
+
+# MediaPipe Holistic settings. refine_face_landmarks MUST stay false: the ISLR layout
+# uses 468 face points (refinement would add 10 iris points -> 478).
+holistic:
+  static_image_mode: false
+  model_complexity: 1
+  refine_face_landmarks: false
+  min_detection_confidence: 0.5
+  min_tracking_confidence: 0.5
+
+hand_detection:
+  weights: models/hand_yolov8n.pt  # Bingsu/adetailer, hand-only YOLOv8n
+  image_size: 416
+  confidence: 0.25
+  iou: 0.5
+  batch_size: 8
+  cpu_threads: 4
+  max_gap: 6  # frames for associating a reappearing box with its last track
+
+features:
+  detector: models/hand_yolov8n.onnx
+  encoder_weights: models/mobilenet_v3_small-047dcff4.pth
+  encoder: models/mobilenet_v3_small-047dcff4.onnx
+  crop_size: 96
+  crop_padding: 0.20
+  encoder_batch: 64
+  workers: 4
+  threads_per_worker: 1
+
+keras_baseline:
+  reference_frames: 24
+  max_frames: 32
+  batch_size: 32
+  pretrain_batch_size: 64
+  epochs: 45
+  pretrain_epochs: 12
+  patience: 10
+  learning_rate: 0.001
+  fine_tune_learning_rate: 0.0002
+  cpu_threads: 4
+
+torch_main:
+  reference_frames: 24
+  max_frames: 32
+  width: 96
+  graph_width: 16
+  layers: 3
+  heads: 4
+  dropout: 0.2
+  batch_size: 32
+  pretrain_batch_size: 64
+  epochs: 45
+  pretrain_epochs: 12
+  patience: 10
+  learning_rate: 0.001
+  fine_tune_learning_rate: 0.00035
+  weight_decay: 0.005
+  cpu_threads: 4
+
+vocabulary:
+  start: 50     # first milestone (configs/signs_50.txt, chosen in session 1)
+  target: 100   # later milestone, must be a superset of the first 50
+
+# Where each dataset lives, relative to paths.raw / paths.processed.
+datasets:
+  asl_citizen: asl_citizen   # data/raw/asl_citizen/{splits,videos}
+  islr: islr                 # data/raw/islr/{train.csv,train_landmark_files}
+  splits: splits             # data/processed/splits/*.csv (made by scripts/make_splits.py)
